@@ -1,3 +1,6 @@
+const API_BASE_URL = 'https://your-vercel-url.vercel.app';
+
+
 // 1. DATA
 const ROLES = {
   retailers: {
