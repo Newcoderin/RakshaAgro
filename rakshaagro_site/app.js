@@ -1,6 +1,6 @@
 // Backend API configuration: set to 'http://localhost:4000' or your deployed API URL.
 // Leave empty ('') for static GitHub Pages mode with data/catalog.json fallback.
-const API_BASE_URL = '';
+const API_BASE_URL = 'https://your-vercel-url.vercel.app';
 let authToken = null;
 let activeDealer = { shop_name: 'Kisan Seva Kendra' };
 
