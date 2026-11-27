@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/rakshaagro_api/server.js" },
+    { "source": "/(.*)", "destination": "/rakshaagro_site/$1" }
+  ]
+}
