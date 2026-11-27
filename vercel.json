@@ -1,6 +1,10 @@
 {
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/rakshaagro_api/server.js" },
-    { "source": "/(.*)", "destination": "/rakshaagro_site/$1" }
+  "builds": [
+    { "src": "rakshaagro_api/server.js", "use": "@vercel/node" },
+    { "src": "rakshaagro_site/**", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "rakshaagro_api/server.js" },
+    { "src": "/(.*)", "dest": "rakshaagro_site/$1" }
   ]
 }
