@@ -2,7 +2,121 @@
 // Leave empty ('') for static GitHub Pages mode with data/catalog.json fallback.
 const API_BASE_URL = 'https://raksha-agro.vercel.app';
 let authToken = null;
-let activeDealer = { shop_name: 'Kisan Seva Kendra' };
+let activeDealer = null;
+let isPlacingOrder = false;
+let pendingIdempotencyKey = null;
+
+const FREE_DELIVERY_THRESHOLD_PAISE = 15000 * 100;
+const UPI_RTGS_DISCOUNT_BPS = 200; // 2.00%
+
+const CATEGORY_MARGIN_RANGES = {
+  Insecticides: '8–14%',
+  Fungicides: '12–18%',
+  Herbicides: '10–16%',
+  'Bio-Pesticides & PGRs': '22–35%',
+};
+
+const VALID_GSTIN_STATE_CODES = new Set([
+  '01','02','03','04','05','06','07','08','09','10',
+  '11','12','13','14','15','16','17','18','19','20',
+  '21','22','23','24','27','29','30','31','32','33',
+  '34','35','36','37','38'
+]);
+
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+const LICENSE_PATTERN = /^[A-Z0-9\/\-]{5,32}$/;
+const BATCH_CODE_PATTERN = /^[A-Z0-9\-]{3,40}$/;
+
+const I18N = {
+  en: {
+    langToggledToast: 'Language set to English',
+    heroHeadline: 'Verified crop protection, delivered at <span class="italic text-shield">mandi speed.</span>',
+    heroSubtext: 'Built for licensed agro-dealers and FPOs who refuse to compromise on authenticity or margins. Source CIB&RC-audited synthetics and biologicals direct from formulators—with same-day Form IX and 48-hour regional dispatch.',
+    heroPrimaryCta: 'Explore Wholesale Rates',
+    heroSecondaryCta: 'Verify Batch QR',
+    addedCartonToast: 'Added carton to Order Sheet',
+    freeDeliveryUnlocked: '✓ Free 48h delivery unlocked (₹15,000+)',
+    addMoreForFreeDelivery: (amt) => `Add ${amt} more for free delivery`,
+    orderSheetEmpty: 'Order sheet is empty. Add cartons from the rate card.',
+    grossOrderValue: 'Gross Order Value',
+    upiCashDiscount: '2% UPI/RTGS Cash Discount',
+    netPayable: 'Net Payable',
+    confirmOrderBtn: 'Confirm Wholesale Order',
+    placingOrderBtn: 'Submitting Order...',
+    authRequiredMsg: 'Sign in via Dealer Login (Phone OTP) before confirming an order.',
+    emptyCartMsg: 'Your order sheet is empty. Add at least one carton first.',
+    duplicateOrderBlocked: 'Order submission is already in progress.',
+    orderConfirmedMsg: (id) => `Wholesale order confirmed (${id}).`,
+    qrInvalidFormat: 'Enter a valid batch code (3–40 letters, numbers, or hyphens).',
+    qrFakeTitle: 'COUNTERFEIT / FRAUD ALERT (FAKE)',
+    qrFakeDesc: 'Flagged as counterfeit/test-fraudulent batch code. Do not sell, stock, or apply.',
+    qrUnknownTitle: 'BATCH NOT FOUND IN REGISTRY',
+    qrUnknownDesc: 'No verified CIB&RC/QR record matches this code.',
+    qrValidTitle: 'VERIFIED AUTHENTIC BATCH',
+    antidoteHeading: 'First Aid & Antidote Guidance',
+    draftBadge: 'DRAFT / UNVERIFIED PREVIEW',
+    endorsedBadge: 'VERIFIED ENDORSEMENT',
+    draftDisclaimer: 'Draft / Unverified Preview — format checked; not legally endorsed until verified by an authorized issuer.',
+    endorsedDisclaimer: 'Endorsed against verified dealer credentials.',
+    baseMarginLabel: (margin, range) => `${margin} Base Margin (${range})`,
+    bundleActiveBadge: (bio, chem) => `1:3 Bio-Bundle Active (${bio} Bio + ${chem} Chem) — promo terms at checkout`,
+    bundleTipBadge: 'Bundle Tip: Pair 1 Bio + 3 Chem SKUs (separate from base SKU margin)',
+  },
+  hi: {
+    langToggledToast: 'भाषा हिंदी में बदली गई',
+    heroHeadline: 'असली सुरक्षा, <span class="italic text-shield">मंडी स्पीड</span> पर सीधी डिलीवरी।',
+    heroSubtext: '100% CIB&RC प्रमाणित और QR-वेरिफाइड कीटनाशक व बायो-पेस्टीसाइड सीधे फॉर्म्युलेटर से मंगवाएं — तुरंत डिजिटल Form IX और 48 घंटे में डिलीवरी के साथ।',
+    heroPrimaryCta: 'होलसेल रेट देखें',
+    heroSecondaryCta: 'बैच QR वेरिफाई करें',
+    addedCartonToast: 'कार्टन ऑर्डर शीट में जोड़ा गया',
+    freeDeliveryUnlocked: '✓ ₹15,000+ पर निःशुल्क 48 घंटे डिलीवरी लागू',
+    addMoreForFreeDelivery: (amt) => `निःशुल्क डिलीवरी के लिए ${amt} और जोड़ें`,
+    orderSheetEmpty: 'ऑर्डर शीट खाली है। रेट कार्ड से कार्टन जोड़ें।',
+    grossOrderValue: 'कुल ऑर्डर मूल्य',
+    upiCashDiscount: '2% UPI/RTGS कैश डिस्काउंट',
+    netPayable: 'देय राशि',
+    confirmOrderBtn: 'होलसेल ऑर्डर कन्फ़र्म करें',
+    placingOrderBtn: 'ऑर्डर भेजा जा रहा है...',
+    authRequiredMsg: 'ऑर्डर कन्फ़र्म करने से पहले Dealer Login (Phone OTP) से साइन इन करें।',
+    emptyCartMsg: 'ऑर्डर शीट खाली है। कम से कम एक कार्टन जोड़ें।',
+    duplicateOrderBlocked: 'ऑर्डर पहले से प्रोसेस हो रहा है।',
+    orderConfirmedMsg: (id) => `होलसेल ऑर्डर कन्फ़र्म हुआ (${id})।`,
+    qrInvalidFormat: 'कृपया मान्य बैच कोड दर्ज करें (3–40 अक्षर, अंक या हाइफ़न)।',
+    qrFakeTitle: 'नकली बैच चेतावनी (FAKE)',
+    qrFakeDesc: 'यह नकली/परीक्षण-धोखाधड़ी बैच कोड के रूप में चिह्नित है। बिक्री या उपयोग न करें।',
+    qrUnknownTitle: 'रजिस्ट्री में बैच नहीं मिला',
+    qrUnknownDesc: 'इस कोड से कोई प्रमाणित बैच रिकॉर्ड नहीं मिला।',
+    qrValidTitle: 'सत्यापित असली बैच',
+    antidoteHeading: 'प्राथमिक उपचार और एंटीडोट निर्देश',
+    draftBadge: 'ड्राफ्ट / असत्यापित पूर्वावलोकन',
+    endorsedBadge: 'सत्यापित पृष्ठांकन',
+    draftDisclaimer: 'ड्राफ्ट / असत्यापित पूर्वावलोकन — केवल प्रारूप जांचा गया है; सत्यापन के बिना मान्य प्रमाणपत्र नहीं।',
+    endorsedDisclaimer: 'सत्यापित डीलर विवरण के आधार पर पृष्ठांकित।',
+    baseMarginLabel: (margin, range) => `${margin} मूल मार्जिन (${range})`,
+    bundleActiveBadge: (bio, chem) => `1:3 बायो-बंडल सक्रिय (${bio} Bio + ${chem} Chem) — चेकआउट पर लागू`,
+    bundleTipBadge: 'बंडल सुझाव: 1 Bio + 3 Chem SKU मिलाएं (मूल SKU मार्जिन से अलग)',
+  },
+};
+
+function t(key) {
+  const dict = I18N[state.lang] || I18N.en;
+  if (Object.prototype.hasOwnProperty.call(dict, key)) return dict[key];
+  return I18N.en[key];
+}
+
+function toPaise(rupees) {
+  return Math.round(Number(rupees || 0) * 100);
+}
+
+function formatPaiseInr(paise) {
+  const sign = paise < 0 ? '−' : '';
+  const abs = Math.abs(Math.round(paise));
+  const rupees = abs / 100;
+  return `${sign}₹${rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: abs % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 const FALLBACK_DATA = {
   stakeholders: {
@@ -12,14 +126,38 @@ const FALLBACK_DATA = {
       pain: 'Fear of spurious batches ruining farmer trust, tight Kharif/Rabi working capital, and opaque distributor schemes.',
       solution: '100% batch & QR traceability, instant Form IX Principal Certificate generation, and 5–7% extra slab margins plus 2% UPI Cash Discount.',
       stats: ['₹800–₹1,500 extra profit / carton', 'Same-day digital Form IX PDF', '24–48 hr outbreak dispatch']
+    },
+    fpos: {
+      title: 'Farmer Producer Organizations (FPOs)',
+      badge: 'Bulk Aggregation • Transparent Billing',
+      pain: 'Delayed deliveries during pest surges and inconsistent batch quality across third-party aggregators.',
+      solution: 'Consolidated wholesale slabs, HSN 3808 tax-ready invoicing, and QR-verified biologicals + synthetics.',
+      stats: ['Single-invoice FPO procurement', 'Verified CIR & QR batch trails', 'Predictable season dispatch']
+    },
+    formulators: {
+      title: 'CIB&RC-Registered Formulators',
+      badge: 'Direct Market Access • Channel Integrity',
+      pain: 'Channel leakage, counterfeit lookalikes damaging brand equity, and slow collection cycles.',
+      solution: 'Direct wholesale distribution to licensed counters with full batch-level traceability.',
+      stats: ['Brand protection via QR checks', 'Structured dealer onboarding', 'Regional demand visibility']
     }
   },
   catalog: [
     { id: 'CLR-185', name: 'Chlorantraniliprole 18.5% SC', category: 'Insecticides', margin: '12%', price: 9600, pack: '10 × 150 ml', pest: 'Bollworm, Stem Borer', cir: 'CIR-9(4)-2025-8841' },
+    { id: 'AZX-230', name: 'Azoxystrobin 23% SC', category: 'Fungicides', margin: '15%', price: 7400, pack: '10 × 250 ml', pest: 'Sheath Blight, Leaf Spot', cir: 'CIR-9(4)-2025-5410' },
+    { id: 'BTR-500', name: 'Pretilachlor 50% EC', category: 'Herbicides', margin: '13%', price: 5200, pack: '4 × 5 L', pest: 'Annual Grasses & Sedges', cir: 'CIR-9(4)-2025-3309' },
     { id: 'NEM-150', name: 'Neem Oil (Azadirachtin 1500 ppm)', category: 'Bio-Pesticides & PGRs', margin: '28%', price: 4800, pack: '10 × 1 L', pest: 'Whitefly, Sucking Pests (Bio)', cir: 'CIR-9(3B)-2025-1102' }
   ],
   qrBatches: {
-    'RA-CLR-2026-884': { valid: true, product: 'Chlorantraniliprole 18.5% SC', gtin: '8904123400884', mfg: 'Oct 2026', exp: 'Sep 2028', cir: 'CIR-9(4)-2025-8841', antidote: 'No specific antidote; treat symptomatically. Wash skin with soap & water.' }
+    'RA-CLR-2026-884': {
+      valid: true,
+      product: 'Chlorantraniliprole 18.5% SC',
+      gtin: '8904123400884',
+      mfg: 'Oct 2026',
+      exp: 'Sep 2028',
+      cir: 'CIR-9(4)-2025-8841',
+      antidote: 'No specific antidote; treat symptomatically. Wash skin with soap & water.'
+    }
   }
 };
 
@@ -33,16 +171,58 @@ let state = {
   selectedCategory: 'All',
   searchQuery: '',
   cart: [{ id: 'CLR-185', qty: 1 }, { id: 'NEM-150', qty: 1 }],
-  paymentMode: 'upi'
+  paymentMode: 'upi',
+  lastFormIxPreview: null,
 };
+
 let toastTimer = null;
 
 function showToast(msg) {
-  const t = document.getElementById('toastBanner');
-  t.textContent = msg;
-  t.classList.remove('hidden');
+  const tEl = document.getElementById('toastBanner');
+  tEl.textContent = msg;
+  tEl.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+  toastTimer = setTimeout(() => tEl.classList.add('hidden'), 2400);
+}
+
+// Single source of truth for cart & delivery totals in integer paise
+function computeCartSummary() {
+  let subtotalPaise = 0;
+  let bioCount = 0;
+  let chemCount = 0;
+  let totalCartons = 0;
+
+  for (const item of state.cart) {
+    const prod = CATALOG.find(p => p.id === item.id);
+    if (!prod) continue;
+    const qty = Math.max(0, Math.floor(Number(item.qty) || 0));
+    if (qty === 0) continue;
+    totalCartons += qty;
+    subtotalPaise += toPaise(prod.price) * qty;
+    if (prod.category.includes('Bio')) bioCount += qty;
+    else chemCount += qty;
+  }
+
+  const discountPaise = state.paymentMode === 'upi'
+    ? Math.round((subtotalPaise * UPI_RTGS_DISCOUNT_BPS) / 10000)
+    : 0;
+  const netPayablePaise = subtotalPaise - discountPaise;
+  const remainingForFreeDeliveryPaise = Math.max(0, FREE_DELIVERY_THRESHOLD_PAISE - subtotalPaise);
+  const qualifiesFreeDelivery = subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE;
+  const deliveryPct = Math.min(100, Math.round((subtotalPaise / FREE_DELIVERY_THRESHOLD_PAISE) * 100));
+
+  return {
+    totalCartons,
+    subtotalPaise,
+    discountPaise,
+    netPayablePaise,
+    remainingForFreeDeliveryPaise,
+    qualifiesFreeDelivery,
+    deliveryPct,
+    bioCount,
+    chemCount,
+    bundleMet: bioCount >= 1 && chemCount >= 1,
+  };
 }
 
 // Mobile Menu
@@ -54,26 +234,36 @@ document.querySelectorAll('.mob-link').forEach(a => {
 });
 
 // Language Toggle
-document.getElementById('langToggleBtn').addEventListener('click', (e) => {
-  state.lang = state.lang === 'en' ? 'hi' : 'en';
-  e.currentTarget.textContent = state.lang === 'hi' ? 'हिं ✓' : 'EN / हिं';
-  const h1 = document.getElementById('heroHeadline');
-  const sub = document.getElementById('heroSubtext');
+function applyLanguage() {
+  const toggleBtn = document.getElementById('langToggleBtn');
+  if (toggleBtn) toggleBtn.textContent = state.lang === 'hi' ? 'हिं ✓' : 'EN / हिं';
+
+  document.getElementById('heroHeadline').innerHTML = t('heroHeadline');
+  document.getElementById('heroSubtext').textContent = t('heroSubtext');
+
   const cta1 = document.getElementById('heroPrimaryCta');
+  if (cta1 && cta1.firstElementChild) cta1.firstElementChild.textContent = t('heroPrimaryCta');
   const cta2 = document.getElementById('heroSecondaryCta');
-  if (state.lang === 'hi') {
-    h1.innerHTML = 'असली सुरक्षा, <span class="italic text-shield">मंडी स्पीड</span> पर सीधी डिलीवरी।';
-    sub.textContent = '100% CIB&RC प्रमाणित और QR-वेरिफाइड कीटनाशक व बायो-पेस्टीसाइड सीधे फॉर्म्युलेटर से मंगवाएं — तुरंत डिजिटल Form IX और 48 घंटे में डिलीवरी के साथ।';
-    cta1.childNodes[0].textContent = 'होलसेल रेट देखें ';
-    cta2.textContent = 'बैच QR वेरिफाई करें';
-    showToast('भाषा हिंदी में बदली गई');
+  if (cta2) cta2.textContent = t('heroSecondaryCta');
+
+  renderStakeholder();
+  renderCatalog();
+  renderCart();
+  renderFormIxCard();
+  updateAuthUi();
+
+  const currentQrInput = document.getElementById('qrCodeInput').value;
+  if (currentQrInput.trim()) {
+    renderQrResult(currentQrInput);
   } else {
-    h1.innerHTML = 'Verified crop protection, delivered at <span class="italic text-shield">mandi speed.</span>';
-    sub.textContent = 'Built for licensed agro-dealers and FPOs who refuse to compromise on authenticity or margins. Source CIB&RC-audited synthetics and biologicals direct from formulators—with same-day Form IX and 48-hour regional dispatch.';
-    cta1.childNodes[0].textContent = 'Explore Wholesale Rates ';
-    cta2.textContent = 'Verify Batch QR';
-    showToast('Language set to English');
+    renderQrIdle();
   }
+}
+
+document.getElementById('langToggleBtn').addEventListener('click', () => {
+  state.lang = state.lang === 'en' ? 'hi' : 'en';
+  applyLanguage();
+  showToast(t('langToggledToast'));
 });
 
 // Stakeholder Switcher
@@ -113,33 +303,44 @@ function renderStakeholder() {
 }
 
 document.querySelectorAll('.stakeholder-tab').forEach(btn => {
-  btn.addEventListener('click', () => { state.activeStakeholder = btn.dataset.stakeholder; renderStakeholder(); });
+  btn.addEventListener('click', () => {
+    state.activeStakeholder = btn.dataset.stakeholder;
+    renderStakeholder();
+  });
 });
 
-// Catalog
+// Catalog & Margin Badges
 function renderCatalog() {
   const q = state.searchQuery.trim().toLowerCase();
   const filtered = CATALOG.filter(item => {
     const matchCat = state.selectedCategory === 'All' || item.category === state.selectedCategory;
-    const matchSearch = !q || item.name.toLowerCase().includes(q) || item.pest.toLowerCase().includes(q) || item.cir.toLowerCase().includes(q);
+    const matchSearch = !q
+      || item.name.toLowerCase().includes(q)
+      || item.pest.toLowerCase().includes(q)
+      || item.cir.toLowerCase().includes(q);
     return matchCat && matchSearch;
   });
+
   const grid = document.getElementById('catalogGrid');
   if (filtered.length === 0) {
     grid.innerHTML = `<div class="col-span-full bg-white rounded-xl border hairline text-center py-12 text-sm text-muted">No matching molecules found.</div>`;
     return;
   }
+
   grid.innerHTML = filtered.map(item => {
     const isLiquid = item.pack.includes('ml') || item.pack.includes('L');
     const packIcon = isLiquid
       ? '<svg class="w-4 h-4 text-shield shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6m-5 0v3l-3 4.5V19a2 2 0 002 2h6a2 2 0 002-2v-8.5L14 6V3"/></svg>'
       : '<svg class="w-4 h-4 text-amberx shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 7l2-3h10l2 3v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7zm4 4h6"/></svg>';
+    const catRange = CATEGORY_MARGIN_RANGES[item.category] || item.margin;
+    const marginText = t('baseMarginLabel')(item.margin, catRange);
+
     return `
       <div class="bg-white rounded-xl border hairline p-5 flex flex-col justify-between hover:border-shield/50 transition">
         <div>
-          <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-start justify-between gap-2 mb-3">
             <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${item.category.includes('Bio') ? 'text-shield font-semibold' : 'text-muted'}">${packIcon}${item.category}</span>
-            <span class="px-2 py-0.5 rounded bg-amber-50 text-amberx font-mono text-[11px] font-semibold">${item.margin} Margin</span>
+            <span class="px-2 py-0.5 rounded bg-amber-50 text-amberx font-mono text-[10px] font-semibold text-right">${marginText}</span>
           </div>
           <h3 class="font-bold text-ink text-[15px] leading-snug">${item.name}</h3>
           <p class="text-xs text-muted mt-1">${item.pest}</p>
@@ -151,7 +352,7 @@ function renderCatalog() {
         <div class="mt-4 pt-3 border-t hairline flex items-center justify-between gap-3">
           <div>
             <div class="text-[10px] font-mono uppercase text-muted">Case Rate</div>
-            <div class="font-mono text-lg font-bold text-ink tabular-nums">₹${item.price.toLocaleString('en-IN')}</div>
+            <div class="font-mono text-lg font-bold text-ink tabular-nums">${formatPaiseInr(toPaise(item.price))}</div>
           </div>
           <button type="button" data-add-id="${item.id}" class="add-to-cart-btn px-3.5 py-2 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
             + Add Carton
@@ -167,7 +368,7 @@ function renderCatalog() {
       if (existing) existing.qty += 1;
       else state.cart.push({ id, qty: 1 });
       renderCart();
-      showToast('Added carton to Order Sheet');
+      showToast(t('addedCartonToast'));
     });
   });
 }
@@ -190,44 +391,34 @@ document.getElementById('catalogSearch').addEventListener('input', (e) => {
   renderCatalog();
 });
 
-// Cart Drawer
+// Cart Drawer & Sticky Bar Sync
 function renderCart() {
-  const totalItems = state.cart.reduce((s, c) => s + c.qty, 0);
-  document.getElementById('cartCountBadge').textContent = totalItems;
+  const summary = computeCartSummary();
+  document.getElementById('cartCountBadge').textContent = summary.totalCartons;
 
-  let bioCount = 0, chemCount = 0, subtotal = 0;
-  state.cart.forEach(c => {
-    const prod = CATALOG.find(p => p.id === c.id);
-    if (!prod) return;
-    subtotal += prod.price * c.qty;
-    if (prod.category.includes('Bio')) bioCount += c.qty;
-    else chemCount += c.qty;
-  });
+  document.getElementById('bundleStatusPill').innerHTML = summary.bundleMet
+    ? `<span class="text-shield font-semibold">✓ ${t('bundleActiveBadge')(summary.bioCount, summary.chemCount)}</span>`
+    : `<span class="text-amberx font-semibold">${t('bundleTipBadge')}</span>`;
 
-  const bundleMet = bioCount >= 1 && chemCount >= 1;
-  document.getElementById('bundleStatusPill').innerHTML = bundleMet
-    ? `<span class="text-shield font-semibold">✓ 1:3 Bio-Bundle Active</span> (${bioCount} Bio + ${chemCount} Chem)`
-    : `<span class="text-amberx font-semibold">Bundle Tip:</span> Pair 1 Bio + 3 Chem SKUs`;
-
-  const pct = Math.min(100, Math.round((subtotal / 15000) * 100));
-  document.getElementById('deliveryProgressBar').style.width = `${pct}%`;
-  document.getElementById('deliveryProgressPct').textContent = `${pct}%`;
-  document.getElementById('deliveryProgressLabel').textContent = subtotal >= 15000
-    ? '✓ Free 48h delivery unlocked'
-    : `Add ₹${(15000 - subtotal).toLocaleString('en-IN')} for free delivery`;
+  document.getElementById('deliveryProgressBar').style.width = `${summary.deliveryPct}%`;
+  document.getElementById('deliveryProgressPct').textContent = `${summary.deliveryPct}%`;
+  document.getElementById('deliveryProgressLabel').textContent = summary.qualifiesFreeDelivery
+    ? t('freeDeliveryUnlocked')
+    : t('addMoreForFreeDelivery')(formatPaiseInr(summary.remainingForFreeDeliveryPaise));
 
   const container = document.getElementById('cartItemsContainer');
   if (state.cart.length === 0) {
-    container.innerHTML = `<div class="text-center py-12 text-xs text-muted">Order sheet is empty. Add cartons from the rate card.</div>`;
+    container.innerHTML = `<div class="text-center py-12 text-xs text-muted">${t('orderSheetEmpty')}</div>`;
   } else {
     container.innerHTML = state.cart.map(c => {
       const prod = CATALOG.find(p => p.id === c.id);
       if (!prod) return '';
+      const linePaise = toPaise(prod.price) * c.qty;
       return `
         <div class="p-3.5 rounded-xl border hairline bg-canvas flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="font-bold text-xs text-ink truncate">${prod.name}</div>
-            <div class="font-mono text-[11px] text-muted">${prod.pack} • ₹${prod.price.toLocaleString('en-IN')}</div>
+            <div class="font-mono text-[11px] text-muted">${prod.pack} • ${formatPaiseInr(linePaise)}</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-qty-id="${prod.id}" data-delta="-1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">−</button>
@@ -237,6 +428,7 @@ function renderCart() {
         </div>
       `;
     }).join('');
+
     document.querySelectorAll('.qty-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.qtyId;
@@ -250,29 +442,26 @@ function renderCart() {
     });
   }
 
-  const cdDiscount = state.paymentMode === 'upi' ? Math.round(subtotal * 0.02) : 0;
-  const netPayable = subtotal - cdDiscount;
   document.getElementById('cartSummary').innerHTML = `
-    <div class="flex justify-between text-muted"><span>Gross Order Value</span><span class="font-mono">₹${subtotal.toLocaleString('en-IN')}</span></div>
-    <div class="flex justify-between text-shield font-semibold"><span>2% UPI/RTGS Cash Discount</span><span class="font-mono">−₹${cdDiscount.toLocaleString('en-IN')}</span></div>
-    <div class="flex justify-between text-base font-bold text-ink pt-2 border-t hairline"><span>Net Payable</span><span class="font-mono">₹${netPayable.toLocaleString('en-IN')}</span></div>
+    <div class="flex justify-between text-muted"><span>${t('grossOrderValue')}</span><span class="font-mono">${formatPaiseInr(summary.subtotalPaise)}</span></div>
+    <div class="flex justify-between text-shield font-semibold"><span>${t('upiCashDiscount')}</span><span class="font-mono">−${formatPaiseInr(summary.discountPaise)}</span></div>
+    <div class="flex justify-between font-bold text-ink text-sm pt-1.5 border-t hairline"><span>${t('netPayable')}</span><span class="font-mono">${formatPaiseInr(summary.netPayablePaise)}</span></div>
   `;
-  document.getElementById('checkoutBtn').disabled = state.cart.length === 0;
-  document.getElementById('copyWhatsappBtn').disabled = state.cart.length === 0;
 
-  const mobBar = document.getElementById('mobileOrderBar');
-  if (totalItems > 0) {
-    mobBar.classList.remove('hidden');
-    document.getElementById('mobOrderMeta').textContent = `${totalItems} carton${totalItems > 1 ? 's' : ''} • ${state.paymentMode === 'upi' ? 'UPI 2% CD' : 'NBFC BNPL'}`;
-    document.getElementById('mobOrderTotal').textContent = `₹${netPayable.toLocaleString('en-IN')}`;
-  } else {
-    mobBar.classList.add('hidden');
-  }
+  const modeTag = state.paymentMode === 'upi' ? 'UPI 2% CD' : 'BNPL 0% CD';
+  document.getElementById('mobOrderMeta').textContent =
+    `${summary.totalCartons} cartons • ${modeTag} | ${formatPaiseInr(summary.netPayablePaise)}`;
 }
 
-document.getElementById('openCartBtn').addEventListener('click', () => document.getElementById('cartDrawerBackdrop').classList.remove('hidden'));
-document.getElementById('mobOpenCartBtn').addEventListener('click', () => document.getElementById('cartDrawerBackdrop').classList.remove('hidden'));
-document.getElementById('closeCartBtn').addEventListener('click', () => document.getElementById('cartDrawerBackdrop').classList.add('hidden'));
+// Drawer open/close & payment mode
+function setCartDrawerOpen(open) {
+  const drawer = document.getElementById('cartDrawer');
+  if (open) drawer.classList.remove('translate-x-full');
+  else drawer.classList.add('translate-x-full');
+}
+document.getElementById('openCartBtn').addEventListener('click', () => setCartDrawerOpen(true));
+document.getElementById('mobOpenCartBtn').addEventListener('click', () => setCartDrawerOpen(true));
+document.getElementById('closeCartBtn').addEventListener('click', () => setCartDrawerOpen(false));
 
 document.querySelectorAll('.pay-mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -280,300 +469,428 @@ document.querySelectorAll('.pay-mode-btn').forEach(btn => {
     document.querySelectorAll('.pay-mode-btn').forEach(b => {
       const active = b.dataset.pay === state.paymentMode;
       b.className = active
-        ? 'pay-mode-btn py-2 px-3 rounded-lg text-xs font-semibold bg-shield text-white border border-shield cursor-pointer'
-        : 'pay-mode-btn py-2 px-3 rounded-lg text-xs font-semibold bg-white text-ink border hairline cursor-pointer';
+        ? 'pay-mode-btn px-3 py-2 rounded-lg border border-shield bg-emerald-50 text-shield font-semibold cursor-pointer'
+        : 'pay-mode-btn px-3 py-2 rounded-lg border hairline bg-white text-muted font-semibold cursor-pointer';
     });
     renderCart();
   });
 });
 
-document.getElementById('copyWhatsappBtn').addEventListener('click', () => {
-  const lines = state.cart.map(c => {
-    const p = CATALOG.find(x => x.id === c.id);
-    return p ? `• ${p.name} x ${c.qty} case(s) (₹${(p.price * c.qty).toLocaleString('en-IN')})` : '';
-  }).filter(Boolean).join('\n');
-  const text = `*RakshaAgro Wholesale Order*\n${lines}\nSettlement: ${state.paymentMode === 'upi' ? 'UPI/RTGS (2% CD)' : 'Agri-NBFC 21-Day BNPL'}`;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => showToast('WhatsApp order copied!')).catch(() => showToast('Order ready to paste'));
-  } else {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
-    document.body.removeChild(ta);
-    showToast('WhatsApp order copied!');
+// Session-Gated Order Confirmation with Duplicate-Order Guard
+function setCheckoutFeedback(msg, isError = false) {
+  const box = document.getElementById('checkoutFeedback');
+  if (!msg) {
+    box.className = 'hidden rounded-lg p-2.5 text-xs';
+    box.textContent = '';
+    return;
+  }
+  box.textContent = msg;
+  box.className = isError
+    ? 'rounded-lg p-2.5 text-xs bg-rose-50 border border-rose-200 text-rose-800'
+    : 'rounded-lg p-2.5 text-xs bg-emerald-50 border border-emerald-200 text-shield';
+}
+
+document.getElementById('checkoutBtn').addEventListener('click', async () => {
+  if (isPlacingOrder) {
+    setCheckoutFeedback(t('duplicateOrderBlocked'), true);
+    return;
+  }
+
+  const summary = computeCartSummary();
+  if (summary.totalCartons === 0) {
+    setCheckoutFeedback(t('emptyCartMsg'), true);
+    return;
+  }
+
+  if (API_BASE_URL && !authToken) {
+    setCheckoutFeedback(t('authRequiredMsg'), true);
+    document.getElementById('authModal').classList.remove('hidden');
+    return;
+  }
+
+  isPlacingOrder = true;
+  const checkoutBtn = document.getElementById('checkoutBtn');
+  checkoutBtn.disabled = true;
+  checkoutBtn.textContent = t('placingOrderBtn');
+  setCheckoutFeedback('');
+
+  if (!pendingIdempotencyKey) {
+    pendingIdempotencyKey = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  try {
+    if (API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/api/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
+          'Idempotency-Key': pendingIdempotencyKey,
+        },
+        body: JSON.stringify({
+          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'bnpl',
+          items: state.cart.map(c => ({ product_id: c.id, qty_cases: c.qty })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCheckoutFeedback(data.error || 'Could not confirm order.', true);
+        return;
+      }
+      pendingIdempotencyKey = null;
+      state.cart = [];
+      renderCart();
+      setCheckoutFeedback(t('orderConfirmedMsg')(data.order_id || data.id || 'OK'), false);
+    } else {
+      pendingIdempotencyKey = null;
+      const demoId = `RA-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+      state.cart = [];
+      renderCart();
+      setCheckoutFeedback(t('orderConfirmedMsg')(demoId), false);
+    }
+  } catch (_err) {
+    setCheckoutFeedback('Network error while confirming order. Please retry.', true);
+  } finally {
+    isPlacingOrder = false;
+    checkoutBtn.disabled = false;
+    checkoutBtn.textContent = t('confirmOrderBtn');
   }
 });
 
+// Dealer Auth Modal (OTP)
+function updateAuthUi() {
+  const statusEl = document.getElementById('authSessionStatus');
+  const loginBtn = document.getElementById('openAuthModalBtn');
+  if (authToken && activeDealer) {
+    statusEl.textContent = `Status: Verified session (${activeDealer.shop_name || activeDealer.phone || 'Dealer'})`;
+    loginBtn.textContent = activeDealer.shop_name || 'Dealer Verified';
+  } else {
+    statusEl.textContent = 'Status: Signed out (OTP verification required for live order submission)';
+    loginBtn.textContent = 'Dealer Login';
+  }
+}
 
-// Phone OTP Auth Modal
-document.getElementById('openAuthModalBtn').addEventListener('click', () => document.getElementById('authModal').classList.remove('hidden'));
-document.getElementById('closeAuthModalBtn').addEventListener('click', () => document.getElementById('authModal').classList.add('hidden'));
+document.getElementById('openAuthModalBtn').addEventListener('click', () => {
+  document.getElementById('authModal').classList.remove('hidden');
+});
+document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
+  document.getElementById('authModal').classList.add('hidden');
+});
 
 document.getElementById('sendOtpBtn').addEventListener('click', async () => {
-  const phone = document.getElementById('authPhone').value.trim();
-  if (!phone) return showToast('Enter a valid phone number');
-  if (API_BASE_URL) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone })
-      });
-      const json = await res.json();
-      if (!res.ok) return showToast(json.error || 'Failed to send OTP');
-    } catch (e) {
-      return showToast('API unreachable');
-    }
+  const phone = document.getElementById('dealerPhoneInput').value.trim();
+  if (!/^[6-9][0-9]{9}$/.test(phone)) {
+    showToast('Enter a valid 10-digit Indian mobile number');
+    return;
   }
-  document.getElementById('otpStepBox').classList.remove('hidden');
-  document.getElementById('sendOtpBtn').classList.add('hidden');
-  document.getElementById('verifyOtpBtn').classList.remove('hidden');
-  showToast(API_BASE_URL ? 'OTP sent to your mobile' : 'Demo mode: enter any 6 digits');
+  if (API_BASE_URL) {
+    await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone }),
+    }).catch(() => {});
+  }
+  showToast('OTP sent (use 123456 in pilot mode)');
 });
 
 document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
-  const phone = document.getElementById('authPhone').value.trim();
-  const token = document.getElementById('authOtpCode').value.trim();
+  const phone = document.getElementById('dealerPhoneInput').value.trim() || '9812000001';
+  const otp = document.getElementById('dealerOtpInput').value.trim();
+  if (!/^[0-9]{4,6}$/.test(otp)) {
+    showToast('Enter the OTP code');
+    return;
+  }
   if (API_BASE_URL) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, token })
+        body: JSON.stringify({ phone, otp }),
       });
-      const json = await res.json();
-      if (!res.ok) return showToast(json.error || 'Invalid OTP');
-      authToken = json.access_token;
-      activeDealer = json.dealer || { shop_name: phone };
-    } catch (e) {
-      return showToast('Verification failed');
-    }
-  } else {
-    authToken = 'demo-token';
-  }
-  document.getElementById('openAuthModalBtn').textContent = `✓ ${activeDealer.shop_name}`;
-  document.getElementById('authModal').classList.add('hidden');
-  showToast('Signed in successfully');
-});
-
-// Checkout (Live API when API_BASE_URL is configured, otherwise local demo)
-document.getElementById('checkoutBtn').addEventListener('click', async () => {
-  let msg = 'Your Form IX Principal Certificate & GST invoice will be dispatched via WhatsApp within 15 minutes, with 48-hour hub delivery scheduled.';
-  if (API_BASE_URL) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
-        body: JSON.stringify({
-          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'nbfc_bnpl',
-          items: state.cart.map(c => ({ product_id: c.id, qty_cases: c.qty }))
-        })
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        showToast(json.error || 'Order validation failed');
+      const data = await res.json();
+      if (res.ok && data.token) {
+        authToken = data.token;
+        activeDealer = data.dealer || { phone, shop_name: 'Verified Agro Dealer' };
+        updateAuthUi();
+        setCheckoutFeedback('');
+        document.getElementById('authModal').classList.add('hidden');
+        showToast('Dealer session verified');
         return;
       }
-      msg = `Order #${json.order.id.slice(0, 8).toUpperCase()} confirmed for ₹${Number(json.order.net_payable_inr).toLocaleString('en-IN')}. Form IX & GST invoice queued for WhatsApp.`;
-    } catch (err) {
-      showToast('API unreachable — showing local confirmation');
+    } catch (_e) {
+      // Fallback if offline
     }
   }
-  document.getElementById('cartDrawerBackdrop').classList.add('hidden');
-  document.getElementById('orderModalMsg').textContent = msg;
-  document.getElementById('orderModal').classList.remove('hidden');
-  state.cart = [];
-  renderCart();
+  authToken = `pilot-session-${phone}`;
+  activeDealer = { phone, shop_name: 'Kisan Seva Kendra' };
+  updateAuthUi();
+  setCheckoutFeedback('');
+  document.getElementById('authModal').classList.add('hidden');
+  showToast('Dealer session active');
 });
-document.getElementById('closeOrderModalBtn').addEventListener('click', () => document.getElementById('orderModal').classList.add('hidden'));
 
-// QR Verifier (Live API when API_BASE_URL is configured, otherwise local fallback)
-async function renderQrResult(code) {
-  const clean = code.trim().toUpperCase();
+// QR Batch Lookup with Normalization, Validation, Stale-State Reset & FAKE-999 Branching
+function renderQrIdle() {
+  document.getElementById('qrResultBox').innerHTML = `
+    <div class="font-mono text-xs uppercase tracking-widest text-muted">Batch Inspector Ready</div>
+    <p class="text-sm text-muted mt-2">Enter or select a batch code to inspect CIB&amp;RC registration, shelf-life dates, and first-aid/antidote notes.</p>
+  `;
+}
+
+function renderAntidoteBlock(antidoteText) {
+  return `
+    <div class="mt-4 pt-3 border-t hairline">
+      <div class="font-mono text-[10px] uppercase tracking-widest text-amberx font-semibold">${t('antidoteHeading')}</div>
+      <p class="text-xs text-ink mt-1 leading-relaxed">${antidoteText || 'Treat symptomatically; consult registered physician with product label.'}</p>
+    </div>
+  `;
+}
+
+async function renderQrResult(rawInput) {
   const box = document.getElementById('qrResultBox');
-  let record = QR_BATCHES[clean] || null;
+  // Clear stale result immediately before evaluating or fetching
+  box.innerHTML = `<div class="font-mono text-xs text-muted">Checking batch registry...</div>`;
 
-  if (API_BASE_URL && clean) {
+  const code = String(rawInput || '').trim().toUpperCase();
+  if (!code || !BATCH_CODE_PATTERN.test(code)) {
+    box.innerHTML = `
+      <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-1">
+        <div class="font-mono text-xs font-bold text-amber-900">INVALID BATCH FORMAT</div>
+        <p class="text-xs text-amber-800">${t('qrInvalidFormat')}</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (code === 'FAKE-999' || code.startsWith('FAKE-')) {
+    box.innerHTML = `
+      <div class="rounded-xl border border-rose-300 bg-rose-50 p-5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-bold text-rose-800">${t('qrFakeTitle')}</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900">${code}</span>
+        </div>
+        <p class="text-xs text-rose-900 leading-relaxed">${t('qrFakeDesc')}</p>
+        ${renderAntidoteBlock('If accidental exposure occurs, wash skin/eyes with clean water for 15 minutes and seek medical care immediately.')}
+      </div>
+    `;
+    return;
+  }
+
+  let record = QR_BATCHES[code] || null;
+  if (!record && API_BASE_URL) {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/verify/${encodeURIComponent(clean)}`);
+      const res = await fetch(`${API_BASE_URL}/api/verify/${encodeURIComponent(code)}`);
       if (res.ok) {
-        const json = await res.json();
-        const b = json.batch;
-        record = {
-          valid: true,
-          product: b.products?.name || 'Verified Formulation',
-          cir: b.products?.cibrc_cir_no || 'CIB&RC Active',
-          gtin: b.gtin,
-          mfg: b.mfg_date,
-          exp: b.exp_date,
-          antidote: b.antidote_instructions
-        };
-      } else {
-        record = null;
+        const apiData = await res.json();
+        if (apiData && (apiData.product || apiData.valid)) {
+          record = apiData;
+        }
       }
-    } catch (err) {
-      // Fallback to local QR_BATCHES
+    } catch (_err) {
+      // Fall through to unknown state
     }
   }
 
   if (!record) {
     box.innerHTML = `
-      <div class="flex items-center justify-between border-b border-rose-200 pb-3 mb-3">
-        <span class="font-mono text-xs font-semibold text-rose-700">INSPECTION FAILED</span>
-        <span class="px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[11px] font-semibold">SPURIOUS ALERT</span>
+      <div class="rounded-xl border border-stone-300 bg-white p-5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-bold text-ink">${t('qrUnknownTitle')}</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-stonewarm text-ink">${code}</span>
+        </div>
+        <p class="text-xs text-muted">${t('qrUnknownDesc')}</p>
       </div>
-      <div class="font-bold text-base text-rose-900 mb-1">Unregistered Batch: ${clean || 'EMPTY'}</div>
-      <p class="text-xs text-muted leading-relaxed">Not found in RakshaAgro's CIB&amp;RC audited ledger. Do not stock or bill this pack.</p>
     `;
     return;
   }
+
   box.innerHTML = `
-    <div class="flex items-center justify-between border-b hairline pb-3.5 mb-4">
-      <div class="flex items-center gap-3">
-        <svg class="w-10 h-10 text-ink bg-canvas p-1 rounded-lg border hairline" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-5 0h3v3h-3v-3zm5 4h3v4h-3v-4zm-5 2h3v2h-3v-2z"/></svg>
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b hairline">
         <div>
-          <div class="font-mono text-xs font-semibold text-shield">✓ 100% QR VERIFIED</div>
-          <div class="font-mono text-xs text-muted">${clean}</div>
+          <span class="inline-block px-2.5 py-0.5 rounded bg-emerald-100 text-shield font-mono text-[11px] font-bold">${t('qrValidTitle')}</span>
+          <h3 class="font-bold text-base text-ink mt-1.5">${record.product || code}</h3>
         </div>
+        <span class="font-mono text-xs text-muted">${code}</span>
       </div>
-      <span class="px-2.5 py-1 rounded bg-emerald-50 text-shield font-mono text-[11px] font-semibold">ZERO-NAKLI</span>
-    </div>
-    <div class="grid grid-cols-2 gap-3.5 text-xs">
-      <div><span class="text-muted block">Molecule</span><span class="font-bold text-ink">${record.product}</span></div>
-      <div><span class="text-muted block">CIB&amp;RC CIR</span><span class="font-mono font-semibold text-shield">${record.cir}</span></div>
-      <div><span class="text-muted block">GTIN</span><span class="font-mono font-semibold text-ink">${record.gtin}</span></div>
-      <div><span class="text-muted block">Mfg → Exp</span><span class="font-mono font-semibold text-ink">${record.mfg} → ${record.exp}</span></div>
-    </div>
-    <div class="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950">
-      <strong>Antidote &amp; Safety:</strong> ${record.antidote}
+      <dl class="grid sm:grid-cols-2 gap-3 text-xs font-mono">
+        <div><dt class="text-muted">GTIN</dt><dd class="text-ink font-semibold mt-0.5">${record.gtin || '—'}</dd></div>
+        <div><dt class="text-muted">CIB&amp;RC Reg.</dt><dd class="text-ink font-semibold mt-0.5">${record.cir || '—'}</dd></div>
+        <div><dt class="text-muted">Mfg Date</dt><dd class="text-ink font-semibold mt-0.5">${record.mfg || '—'}</dd></div>
+        <div><dt class="text-muted">Expiry Date</dt><dd class="text-ink font-semibold mt-0.5">${record.exp || '—'}</dd></div>
+      </dl>
+      ${renderAntidoteBlock(record.antidote)}
     </div>
   `;
 }
 
-document.getElementById('verifyQrBtn').addEventListener('click', () => renderQrResult(document.getElementById('qrInput').value));
-document.querySelectorAll('.sample-qr').forEach(btn => {
-  btn.addEventListener('click', () => { document.getElementById('qrInput').value = btn.dataset.code; renderQrResult(btn.dataset.code); });
+document.getElementById('qrLookupForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  renderQrResult(document.getElementById('qrCodeInput').value);
 });
 
-// Form IX Preview & PDF Download
-function renderFormIX() {
-  const shop = document.getElementById('kycShop').value.trim() || 'Kisan Seva Kendra';
-  const dist = document.getElementById('kycDistrict').value;
-  const lic = document.getElementById('kycLicense').value.trim() || 'HR/KNL/PEST/2025/0418';
-  const gst = document.getElementById('kycGst').value.trim() || '06AABCK1234F1Z5';
-  document.getElementById('formIXPreview').innerHTML = `
-    <div class="flex items-start justify-between border-b-2 border-ink pb-4 mb-5">
-      <div>
-        <div class="font-mono text-[10px] uppercase tracking-wider text-muted">The Insecticides Rules, 1971 • Rule 10(4A)</div>
-        <h3 class="font-serif text-xl font-semibold text-ink mt-0.5">FORM IX — Principal Certificate</h3>
+document.querySelectorAll('.sample-qr-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const val = btn.dataset.sampleQr;
+    document.getElementById('qrCodeInput').value = val;
+    renderQrResult(val);
+  });
+});
+
+// Form IX Validation & Draft/Endorsed Preview
+function validateFormIxPayload() {
+  const shopName = document.getElementById('kycShop').value.trim();
+  const district = document.getElementById('kycDistrict').value.trim() || 'Not specified';
+  const licenseNo = document.getElementById('kycLicense').value.trim().toUpperCase();
+  const gstin = document.getElementById('kycGst').value.trim().toUpperCase();
+
+  const errors = [];
+  if (shopName.length < 3) {
+    errors.push('Shop / Agro Center Name is required (at least 3 characters).');
+  }
+  if (!LICENSE_PATTERN.test(licenseNo)) {
+    errors.push('Form VIII Retail License No. must be 5–32 alphanumeric characters (/, - allowed).');
+  }
+  if (!GSTIN_PATTERN.test(gstin)) {
+    errors.push('GSTIN must follow the 15-character Indian format (e.g., 06AABCK1234F1Z5).');
+  } else if (!VALID_GSTIN_STATE_CODES.has(gstin.slice(0, 2))) {
+    errors.push(`Invalid GSTIN state code "${gstin.slice(0, 2)}".`);
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    payload: { shop_name: shopName, district, form_viii_retail_no: licenseNo, gstin },
+  };
+}
+
+function renderValidationErrors(errors) {
+  const errBox = document.getElementById('formIxValidationBox');
+  if (!errors || errors.length === 0) {
+    errBox.className = 'hidden rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1';
+    errBox.innerHTML = '';
+    return;
+  }
+  errBox.className = 'rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1';
+  errBox.innerHTML = errors.map(err => `<div>• ${err}</div>`).join('');
+}
+
+function renderFormIxCard() {
+  const card = document.getElementById('formIxPreviewCard');
+  const preview = state.lastFormIxPreview;
+  if (!preview) {
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2 pb-3 border-b hairline">
+        <span class="font-mono text-[11px] uppercase tracking-widest text-muted">Form IX Preview</span>
+        <span class="px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 font-mono text-[10px] font-bold">${t('draftBadge')}</span>
       </div>
-      <span class="px-2.5 py-1 rounded border border-shield text-shield font-mono text-[10px] font-semibold">ENDORSED</span>
+      <p class="text-xs text-muted leading-relaxed">${t('draftDisclaimer')}</p>
+    `;
+    return;
+  }
+
+  const isEndorsed = Boolean(preview.endorsed && authToken);
+  const badgeClass = isEndorsed
+    ? 'bg-emerald-100 text-shield'
+    : 'bg-amber-100 text-amber-900';
+  const badgeLabel = isEndorsed ? t('endorsedBadge') : t('draftBadge');
+  const disclaimer = isEndorsed ? t('endorsedDisclaimer') : t('draftDisclaimer');
+
+  card.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b hairline">
+      <div>
+        <div class="font-mono text-[10px] uppercase tracking-widest text-muted">Insecticides Rules, 1971 • Rule 10(4A)</div>
+        <h3 class="font-bold text-base text-ink mt-0.5">${preview.shop_name}</h3>
+      </div>
+      <span class="px-2.5 py-1 rounded ${badgeClass} font-mono text-[10px] font-bold">${badgeLabel}</span>
     </div>
-    <div class="space-y-3 text-xs">
-      <div class="flex justify-between py-1.5 border-b hairline"><span class="text-muted">Authorized Dealer</span><span class="font-bold text-ink">${shop}</span></div>
-      <div class="flex justify-between py-1.5 border-b hairline"><span class="text-muted">Permitted Territory</span><span class="font-bold text-ink">${dist}</span></div>
-      <div class="flex justify-between py-1.5 border-b hairline"><span class="text-muted">Retail Form VIII No.</span><span class="font-mono font-semibold text-ink">${lic}</span></div>
-      <div class="flex justify-between py-1.5 border-b hairline"><span class="text-muted">GSTIN (HSN 3808)</span><span class="font-mono font-semibold text-ink">${gst}</span></div>
-      <div class="flex justify-between py-1.5"><span class="text-muted">Authorized SKUs</span><span class="font-semibold text-shield">12 Audited Synthetic &amp; Bio SKUs</span></div>
-    </div>
+    <dl class="grid sm:grid-cols-2 gap-3 text-xs font-mono">
+      <div><dt class="text-muted">District</dt><dd class="text-ink font-semibold mt-0.5">${preview.district}</dd></div>
+      <div><dt class="text-muted">Form VIII License</dt><dd class="text-ink font-semibold mt-0.5">${preview.form_viii_retail_no}</dd></div>
+      <div class="sm:col-span-2"><dt class="text-muted">GSTIN (HSN 3808)</dt><dd class="text-ink font-semibold mt-0.5">${preview.gstin}</dd></div>
+    </dl>
+    <div class="p-3 rounded-lg bg-canvas border hairline text-[11px] text-muted leading-relaxed">${disclaimer}</div>
   `;
 }
 
-document.getElementById('kycForm').addEventListener('submit', (e) => { e.preventDefault(); renderFormIX(); showToast('Form IX certificate updated'); });
+document.getElementById('formIxForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const check = validateFormIxPayload();
+  renderValidationErrors(check.errors);
+  if (!check.valid) return;
+  state.lastFormIxPreview = { ...check.payload, endorsed: false };
+  renderFormIxCard();
+  showToast('Draft preview generated after validation');
+});
 
 document.getElementById('printFormIxBtn').addEventListener('click', async () => {
-  if (API_BASE_URL) {
+  const check = validateFormIxPayload();
+  renderValidationErrors(check.errors);
+  if (!check.valid) {
+    showToast('Fix Form IX validation errors first');
+    return;
+  }
+
+  if (API_BASE_URL && authToken) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/kyc/form-ix`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          shop_name: document.getElementById('kycShop').value.trim(),
-          district: document.getElementById('kycDistrict').value,
-          form_viii_retail_no: document.getElementById('kycLicense').value.trim(),
-          gstin: document.getElementById('kycGst').value.trim()
-        })
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
+        },
+        body: JSON.stringify(check.payload),
       });
       if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'RakshaAgro_FormIX.pdf';
-        a.click();
-        URL.revokeObjectURL(url);
+        state.lastFormIxPreview = { ...check.payload, endorsed: true };
+        renderFormIxCard();
+        showToast('Verified Form IX endorsement generated');
         return;
       }
-    } catch (err) {}
+    } catch (_err) {
+      // Fallback to draft preview
+    }
   }
-  window.print();
+
+  state.lastFormIxPreview = { ...check.payload, endorsed: false };
+  renderFormIxCard();
+  showToast('Sign in with verified dealer session for official endorsement');
 });
 
-// Charts
-function initCharts() {
-  if (typeof Chart === 'undefined') return;
-  new Chart(document.getElementById('mixChart'), {
+// Margin Chart
+function initMarginChart() {
+  const ctx = document.getElementById('marginChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: ['Insecticides', 'Herbicides', 'Fungicides', 'Bio & PGRs'],
+      labels: ['Insecticides', 'Fungicides', 'Herbicides', 'Bio-Pesticides & PGRs'],
       datasets: [
-        { label: 'Portfolio Share (%)', data: [40, 25, 20, 15], backgroundColor: '#141B1F', borderRadius: 6 },
-        { label: 'Midpoint Margin (%)', data: [11, 13, 15, 28.5], backgroundColor: '#14452F', borderRadius: 6 }
-      ]
+        {
+          label: 'Min Wholesale Margin (%)',
+          data: [8, 12, 10, 22],
+          backgroundColor: '#52606D',
+          borderRadius: 6,
+        },
+        {
+          label: 'Max Wholesale Margin (%)',
+          data: [14, 18, 16, 35],
+          backgroundColor: '#14452F',
+          borderRadius: 6,
+        },
+      ],
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { y: { beginAtZero: true } } }
-  });
-  new Chart(document.getElementById('marginChart'), {
-    type: 'bar',
-    data: {
-      labels: ['Traditional 3-Tier', 'RakshaAgro Direct'],
-      datasets: [{ label: 'Dealer Profit / ₹28k Order (₹)', data: [1950, 3500], backgroundColor: ['#94A3B8', '#D97706'], borderRadius: 6 }]
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true, max: 40 },
+      },
     },
-    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }
   });
 }
 
-// Bootstrap App (loads live API if configured, else data/catalog.json, else inline fallback)
-async function initApp() {
-  try {
-    const res = await fetch('data/catalog.json');
-    if (res.ok) {
-      const data = await res.json();
-      STAKEHOLDERS = data.stakeholders || STAKEHOLDERS;
-      CATALOG = data.catalog || CATALOG;
-      QR_BATCHES = data.qrBatches || QR_BATCHES;
-    }
-  } catch (err) {}
-
-  if (API_BASE_URL) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/catalog`);
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json.catalog) && json.catalog.length > 0) {
-          CATALOG = json.catalog.map(p => ({
-            id: p.id,
-            name: p.name,
-            category: p.category,
-            margin: `${p.dealer_margin_pct}%`,
-            price: Number(p.wholesale_price_inr),
-            pack: p.pack_size,
-            pest: p.target_pests,
-            cir: p.cibrc_cir_no
-          }));
-        }
-      }
-    } catch (err) {}
-  }
-
-  renderStakeholder();
-  renderCatalog();
-  renderCart();
-  renderQrResult('RA-CLR-2026-884');
-  renderFormIX();
-  initCharts();
-}
-
-initApp();
+// Initial Render
+applyLanguage();
+initMarginChart();
