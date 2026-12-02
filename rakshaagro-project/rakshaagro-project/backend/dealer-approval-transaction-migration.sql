@@ -1,4 +1,9 @@
 -- Atomic dealer approval. Apply this migration before enabling the approval API.
+-- Enforce one pending/approved application per user even under concurrent requests.
+create unique index if not exists dealer_applications_one_active_per_user
+  on public.dealer_applications(auth_user_id)
+  where status in ('pending', 'approved');
+
 -- The function is executable only by service_role (the backend's service-role client).
 create or replace function public.approve_dealer_application(p_application_id uuid)
 returns jsonb
@@ -10,6 +15,7 @@ declare
   v_application public.dealer_applications%rowtype;
   v_profile public.profiles%rowtype;
   v_dealer public.dealers%rowtype;
+  v_hub_id uuid;
 begin
   select * into v_application
   from public.dealer_applications
@@ -31,6 +37,13 @@ begin
 
   if not found or v_profile.role <> 'farmer' then
     raise exception using errcode = 'P0001', message = 'Applicant profile is not eligible for dealer approval.';
+  end if;
+
+  select id into v_hub_id
+  from public.hubs
+  where id = v_application.hub_id and is_active = true;
+  if not found then
+    raise exception using errcode = 'P0001', message = 'Application hub is inactive or unavailable.';
   end if;
 
   insert into public.dealers (
