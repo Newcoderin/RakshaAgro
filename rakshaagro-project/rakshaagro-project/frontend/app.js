@@ -900,7 +900,7 @@ document.getElementById('printFormIxBtn').addEventListener('click', async () => 
         const downloadUrl = URL.createObjectURL(pdfBlob);
         const link = document.createElement('a');
         link.href = downloadUrl;
-        link.download = `FormIX_${check.payload.form_viii_retail_no.replace(/\\W+/g, '_')}.pdf`;
+        link.download = `FormIX_${check.payload.form_viii_retail_no.replace(/\W+/g, '_')}.pdf`;
         document.body.appendChild(link);
         link.click();
         link.remove();
