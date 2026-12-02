@@ -19,7 +19,7 @@ const rawOrigins = (process.env.ALLOWED_ORIGIN || 'https://raksha-agro.vercel.ap
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin) return cb(null, true);
-    if (rawOrigins.includes('*') || rawOrigins.includes(origin.replace(/\/+$/, ''))) {
+    if (rawOrigins.includes('*') || rawOrigins.includes(origin.replace(/\/+$/, '')) || /^https:\/\/raksha-agro-[a-z0-9-]+-swapna17\.vercel\.app$/.test(origin.replace(/\/+$/, ''))) {
       return cb(null, true);
     }
     return cb(new Error('Not allowed by CORS'));
