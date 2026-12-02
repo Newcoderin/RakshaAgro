@@ -284,6 +284,22 @@ app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (
   }
 });
 
+// Return the current farmer's most recent dealer application.
+app.get('/api/dealer/applications/me', requireAuth, requireRole('farmer'), async (req, res) => {
+  try {
+    const { data, error } = await supabase.from('dealer_applications')
+      .select('id, status, shop_name, created_at')
+      .eq('auth_user_id', req.user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) return res.status(500).json({ error: 'Could not load dealer application status.' });
+    res.json({ application: data || null });
+  } catch (_err) {
+    res.status(500).json({ error: 'Could not load dealer application status.' });
+  }
+});
+
 app.post('/api/admin/dealer-applications/:applicationId/approve', requireDb, async (req, res) => {
   try {
     const expected = process.env.DEALER_APPROVAL_SECRET;
@@ -402,7 +418,7 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
       lineItems.push({ product_id: prod.id, qty_cases: qty, unit_price_inr: prod.wholesale_price_inr });
     }
 
-    const mode = payment_mode === 'nbfc_bnpl' ? 'nbfc_bnpl' : 'upi_rtgs';
+    const mode = ['nbfc_bnpl', 'bnpl'].includes(payment_mode) ? 'nbfc_bnpl' : 'upi_rtgs';
     const cashDiscount = mode === 'upi_rtgs' ? Math.round(gross * 0.02) : 0;
     const deliveryFee = gross >= 15000 ? 0 : 420;
     const netPayable = gross - cashDiscount + deliveryFee;
