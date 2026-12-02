@@ -55,7 +55,7 @@ const I18N = {
     authRequiredMsg: 'Sign in via Dealer Login (Phone OTP) before confirming an order.',
     emptyCartMsg: 'Your order sheet is empty. Add at least one carton first.',
     duplicateOrderBlocked: 'Order submission is already in progress.',
-    orderConfirmedMsg: (id) => `Wholesale order confirmed (${id}).`,
+    orderConfirmedMsg: (id) => `Order submitted and awaiting payment (${id}).`,
     qrInvalidFormat: 'Enter a valid batch code (3–40 letters, numbers, or hyphens).',
     qrFakeTitle: 'COUNTERFEIT / FRAUD ALERT (FAKE)',
     qrFakeDesc: 'Flagged as counterfeit/test-fraudulent batch code. Do not sell, stock, or apply.',
@@ -554,7 +554,7 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
   if (!pendingIdempotencyKey) {
     pendingIdempotencyKey = (typeof crypto !== 'undefined' && crypto.randomUUID)
       ? crypto.randomUUID()
-      : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
   }
 
   try {
@@ -579,7 +579,7 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
       pendingIdempotencyKey = null;
       state.cart = [];
       renderCart();
-      setCheckoutFeedback(t('orderConfirmedMsg')(data.order_id || data.id || 'OK'), false);
+      setCheckoutFeedback(t('orderConfirmedMsg')(data.order?.id || data.order_id || data.id || 'OK'), false);
     } else {
       pendingIdempotencyKey = null;
       const demoId = `RA-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
