@@ -39,10 +39,10 @@ function escapeHtml(value) {
 const I18N = {
   en: {
     langToggledToast: 'Language set to English',
-    heroHeadline: 'Verified crop protection, delivered at <span class="italic text-shield">mandi speed.</span>',
+    heroHeadline: 'Crop protection procurement, <span class="italic text-shield">made clearer.</span>',
     heroSubtext: 'A procurement workspace for licensed agro-dealers and FPOs. Discover crop-protection products, review available batch information and manage wholesale orders through one streamlined platform.',
     heroPrimaryCta: 'Explore Wholesale Rates',
-    heroSecondaryCta: 'Verify Batch QR',
+    heroSecondaryCta: 'Check Batch Record',
     addedCartonToast: 'Added carton to Order Sheet',
     freeDeliveryUnlocked: '✓ Free 48h delivery unlocked (₹15,000+)',
     addMoreForFreeDelivery: (amt) => `Add ${amt} more for free delivery`,
@@ -57,11 +57,11 @@ const I18N = {
     duplicateOrderBlocked: 'Order submission is already in progress.',
     orderConfirmedMsg: (id) => `Order submitted and awaiting payment (${id}).`,
     qrInvalidFormat: 'Enter a valid batch code (3–40 letters, numbers, or hyphens).',
-    qrFakeTitle: 'COUNTERFEIT / FRAUD ALERT (FAKE)',
-    qrFakeDesc: 'Flagged as counterfeit/test-fraudulent batch code. Do not sell, stock, or apply.',
+    qrFakeTitle: 'NO MATCHING BATCH RECORD',
+    qrFakeDesc: 'This demonstration code has no matching record in the registry. An unmatched code alone does not establish that a product is counterfeit.',
     qrUnknownTitle: 'BATCH NOT FOUND IN REGISTRY',
-    qrUnknownDesc: 'No verified CIB&RC/QR record matches this code.',
-    qrValidTitle: 'VERIFIED AUTHENTIC BATCH',
+    qrUnknownDesc: 'No matching batch record was found. Check the code and consult the supplier or relevant authority if you need confirmation.',
+    qrValidTitle: 'MATCHING BATCH RECORD FOUND',
     antidoteHeading: 'First Aid & Antidote Guidance',
     draftBadge: 'DRAFT / UNVERIFIED PREVIEW',
     endorsedBadge: 'ISSUER REVIEW REQUIRED',
@@ -73,10 +73,10 @@ const I18N = {
   },
   hi: {
     langToggledToast: 'भाषा हिंदी में बदली गई',
-    heroHeadline: 'असली सुरक्षा, <span class="italic text-shield">मंडी स्पीड</span> पर सीधी डिलीवरी।',
+    heroHeadline: 'फसल सुरक्षा की खरीद, <span class="italic text-shield">अब आसान तरीके से।</span>',
     heroSubtext: 'लाइसेंस प्राप्त कृषि-इनपुट डीलरों और FPOs के लिए एक procurement platform। उत्पाद खोजें, उपलब्ध बैच जानकारी देखें और थोक ऑर्डर प्रबंधित करें।',
     heroPrimaryCta: 'होलसेल रेट देखें',
-    heroSecondaryCta: 'बैच QR वेरिफाई करें',
+    heroSecondaryCta: 'बैच रिकॉर्ड देखें',
     addedCartonToast: 'कार्टन ऑर्डर शीट में जोड़ा गया',
     freeDeliveryUnlocked: '✓ ₹15,000+ पर निःशुल्क 48 घंटे डिलीवरी लागू',
     addMoreForFreeDelivery: (amt) => `निःशुल्क डिलीवरी के लिए ${amt} और जोड़ें`,
@@ -91,11 +91,11 @@ const I18N = {
     duplicateOrderBlocked: 'ऑर्डर पहले से प्रोसेस हो रहा है।',
     orderConfirmedMsg: (id) => `होलसेल ऑर्डर कन्फ़र्म हुआ (${id})।`,
     qrInvalidFormat: 'कृपया मान्य बैच कोड दर्ज करें (3–40 अक्षर, अंक या हाइफ़न)।',
-    qrFakeTitle: 'नकली बैच चेतावनी (FAKE)',
-    qrFakeDesc: 'यह नकली/परीक्षण-धोखाधड़ी बैच कोड के रूप में चिह्नित है। बिक्री या उपयोग न करें।',
+    qrFakeTitle: 'बैच रिकॉर्ड से मेल नहीं मिला',
+    qrFakeDesc: 'इस डेमो कोड का रजिस्ट्री में कोई मिलान रिकॉर्ड नहीं है। केवल रिकॉर्ड न मिलने से उत्पाद नकली साबित नहीं होता।',
     qrUnknownTitle: 'रजिस्ट्री में बैच नहीं मिला',
-    qrUnknownDesc: 'इस कोड से कोई प्रमाणित बैच रिकॉर्ड नहीं मिला।',
-    qrValidTitle: 'सत्यापित असली बैच',
+    qrUnknownDesc: 'इस कोड से कोई बैच रिकॉर्ड नहीं मिला। कोड जांचें और पुष्टि के लिए सप्लायर या संबंधित प्राधिकारी से संपर्क करें।',
+    qrValidTitle: 'मिलता-जुलता बैच रिकॉर्ड मिला',
     antidoteHeading: 'प्राथमिक उपचार और एंटीडोट निर्देश',
     draftBadge: 'ड्राफ्ट / असत्यापित पूर्वावलोकन',
     endorsedBadge: 'जारीकर्ता की समीक्षा आवश्यक',
@@ -141,14 +141,14 @@ const FALLBACK_DATA = {
       badge: 'Bulk procurement • Order visibility',
       pain: 'Delayed deliveries during pest surges and inconsistent batch quality across third-party aggregators.',
       solution: 'Explore available product documentation, consolidate procurement requirements and review order information.',
-      stats: ['Single-invoice FPO procurement', 'Verified CIR & QR batch trails', 'Predictable season dispatch']
+      stats: ['Bulk procurement planning', 'Available product documentation', 'Order status visibility']
     },
     formulators: {
       title: 'CIB&RC-Registered Formulators',
       badge: 'Direct distribution • Batch records'],
       pain: 'Channel leakage, counterfeit lookalikes damaging brand equity, and slow collection cycles.',
-      solution: 'Direct wholesale distribution to licensed counters with full batch-level traceability.',
-      stats: ['Brand protection via QR checks', 'Structured dealer onboarding', 'Regional demand visibility']
+      solution: 'A channel for product discovery, dealer onboarding and wholesale order coordination.',
+      stats: ['Product listing information', 'Dealer onboarding workflow', 'Wholesale order coordination']
     }
   },
   catalog: [
