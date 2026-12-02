@@ -190,7 +190,7 @@ app.post('/api/farmer/enquiries', requireAuth, requireRole('farmer'), async (req
 // 3. Wholesale Catalog
 app.get('/api/catalog', requireDb, async (req, res) => {
   try {
-    let query = supabase.from('products').select('*').eq('is_active', true);
+    let query = supabase.from('products').select('id, name, category, is_bio, target_pests, pack_size, cibrc_cir_no, wholesale_price_inr, dealer_margin_pct').eq('is_active', true);
     if (req.query.category && req.query.category !== 'All') {
       query = query.eq('category', req.query.category);
     }
