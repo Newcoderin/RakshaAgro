@@ -247,14 +247,16 @@ app.post('/api/kyc/register', requireAuth, requireRole('dealer'), async (req, re
 });
 app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (req, res) => {
   try {
-    const shop_name = cleanText(req.body.shop_name);
-    const owner_name = cleanText(req.body.owner_name);
+    const rawShopName = typeof req.body.shop_name === 'string' ? req.body.shop_name.trim().replace(/\\s+/g, ' ') : '';
+    const rawOwnerName = typeof req.body.owner_name === 'string' ? req.body.owner_name.trim().replace(/\\s+/g, ' ') : '';
+    const shop_name = cleanText(rawShopName);
+    const owner_name = cleanText(rawOwnerName);
     const dealer_type = req.body.dealer_type || 'retailer';
     const hub_id = req.body.hub_id;
     const form_viii_retail_no = cleanText(req.body.form_viii_retail_no, 80);
     const gstin = typeof req.body.gstin === 'string' ? req.body.gstin.trim().toUpperCase() : '';
 
-    if (!shop_name || shop_name.length > 120 || !owner_name || owner_name.length > 120 || !isUuid(hub_id) || !/^[A-Z0-9/\\-]{5,32}$/.test(form_viii_retail_no) || !isValidGstin(gstin)) {
+    if (!shop_name || rawShopName.length > 120 || shop_name.length < 3 || !owner_name || rawOwnerName.length > 120 || owner_name.length < 2 || !isUuid(hub_id) || !/^[A-Z0-9/\\-]{5,32}$/.test(form_viii_retail_no) || !isValidGstin(gstin)) {
       return res.status(400).json({ error: 'Enter valid shop and owner names, an active hub, Form VIII license number and 15-character GSTIN.' });
     }
     if (!['retailer', 'fpo'].includes(dealer_type)) {
@@ -303,7 +305,8 @@ app.get('/api/dealer/applications/me', requireAuth, requireRole('farmer'), async
 app.post('/api/admin/dealer-applications/:applicationId/approve', requireDb, async (req, res) => {
   try {
     const expected = process.env.DEALER_APPROVAL_SECRET;
-    if (!expected || req.get('x-admin-approval-key') !== expected) {
+    const supplied = req.get('x-admin-approval-key') || '';
+    if (!expected || supplied.length !== expected.length || !require('crypto').timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
       return res.status(401).json({ error: 'Admin authorization required.' });
     }
     const applicationId = req.params.applicationId;
