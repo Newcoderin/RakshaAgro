@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RakshaAgro — Compliance-First B2B Crop Protection Exchange</title>
+  <meta name="description" content="India's compliance-first B2B crop protection marketplace. Source 100% CIB&RC-compliant, QR-verified pesticides and biologicals with instant Form IX and 48-hour dispatch." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            canvas: '#FAF9F6',
+            stonewarm: '#F2F0EA',
+            shield: '#14452F',
+            'shield-deep': '#0C2B1D',
+            ink: '#141B1F',
+            muted: '#52606D',
+            amberx: '#D97706',
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="antialiased selection:bg-shield selection:text-white overflow-x-hidden pb-24 lg:pb-6">
+
+  <!-- Top Compliance Utility Bar -->
+  <div class="bg-ink text-stone-300 text-[11px] font-mono py-2 px-3 sm:px-4 border-b border-stone-800 no-print">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <span id="topComplianceBadge" class="text-amber-400 font-medium">CIB&amp;RC &amp; INSECTICIDES RULES 2025–26 COMPLIANT</span>
+        <span class="hidden md:inline text-stone-600">|</span>
+        <span class="hidden md:inline text-stone-400">Pilot Cluster: Karnal • Jind • Kaithal • Kurukshetra • Patiala</span>
+      </div>
+      <div class="flex items-center gap-3 sm:gap-4">
+        <span id="topDispatchNote" class="hidden sm:inline text-stone-400">24–48 Hr Hub Dispatch</span>
+        <button id="langToggleBtn" type="button" class="px-2 py-0.5 rounded border border-stone-700 text-white hover:text-amber-400 font-semibold transition cursor-pointer whitespace-nowrap">
+          EN / हिं
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Primary Responsive Sticky Navigation -->
+  <header class="sticky top-0 z-40 bg-canvas/95 backdrop-blur-md border-b hairline no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+      <a href="#top" class="flex items-center gap-2.5 shrink-0">
+        <img src="assets/logo.webp" alt="RakshaAgro Logo" class="h-10 w-10 rounded-lg object-contain bg-white border hairline p-0.5" />
+        <div>
+          <div class="text-base font-bold tracking-tight text-ink leading-none">
+            Raksha<span class="text-shield">Agro</span>
+          </div>
+          <div class="text-[10px] font-mono uppercase tracking-widest text-muted mt-1">Asli Suraksha. Pakka Vyapar.</div>
+        </div>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-6 xl:gap-8 text-[13px] font-semibold text-muted">
+        <a href="#platform" data-i18n="navPlatform" class="hover:text-ink transition whitespace-nowrap">Platform</a>
+        <a href="#catalog" data-i18n="navCatalog" class="hover:text-ink transition whitespace-nowrap">Wholesale Rates</a>
+        <a href="#qr-verify" data-i18n="navQr" class="hover:text-ink transition whitespace-nowrap">Zero-Nakli QR</a>
+        <a href="#onboarding" data-i18n="navFormIx" class="hover:text-ink transition whitespace-nowrap">Form IX Desk</a>
+        <a href="#economics" data-i18n="navEconomics" class="hover:text-ink transition whitespace-nowrap">Unit Economics</a>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+        <button id="openCartBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg border hairline bg-white hover:bg-stonewarm text-xs font-semibold text-ink transition cursor-pointer whitespace-nowrap">
+          <span data-i18n="orderSheetBtn">Order Sheet</span>
+          <span id="cartCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded bg-shield text-white font-mono text-[11px]">2</span>
+        </button>
+        <button id="openAuthModalBtn" type="button" class="inline-flex items-center px-2.5 sm:px-3.5 py-2 rounded-lg border hairline bg-white hover:bg-stonewarm text-ink text-xs font-semibold transition cursor-pointer whitespace-nowrap">
+          Dealer Login
+        </button>
+        <a href="#onboarding" data-i18n="getFormIxCta" class="hidden sm:inline-flex items-center px-3 sm:px-4 py-2 rounded-lg bg-shield hover:bg-shield-deep text-white text-xs font-semibold transition whitespace-nowrap">
+          Get Form IX
+        </a>
+        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-lg border hairline bg-white text-ink shrink-0" aria-label="Toggle Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobileMenu" class="hidden lg:hidden border-t hairline bg-white px-4 py-3 space-y-1 text-sm font-medium text-ink">
+      <a href="#platform" data-i18n="navPlatform" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Platform &amp; Stakeholders</a>
+      <a href="#catalog" data-i18n="navCatalog" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Wholesale Rate Ledger</a>
+      <a href="#qr-verify" data-i18n="navQr" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Zero-Nakli QR Inspector</a>
+      <a href="#onboarding" data-i18n="navFormIx" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Instant Form IX Desk</a>
+      <a href="#economics" data-i18n="navEconomics" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Unit Economics</a>
+    </div>
+  </header>
+
+  <main id="mainContent" class="pb-24 lg:pb-8">
+    <!-- Editorial Split Hero -->
+    <section id="top" class="border-b hairline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div class="lg:col-span-6 space-y-6">
+          <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-shield font-semibold">
+            <span class="w-2 h-2 rounded-full bg-amberx"></span>
+            <span data-i18n="heroEyebrow">B2B Crop Protection Exchange • India</span>
+          </div>
+
+          <h1 id="heroHeadline" class="font-serif text-4xl sm:text-5xl lg:text-[56px] font-semibold text-ink leading-[1.06] tracking-[-0.025em]">
+            Verified crop protection, delivered at <span class="italic text-shield">mandi speed.</span>
+          </h1>
+
+          <p id="heroSubtext" class="text-base sm:text-[17px] text-muted leading-[1.65] max-w-xl">
+            Built for licensed agro-dealers and FPOs who refuse to compromise on authenticity or margins. Source CIB&amp;RC-audited synthetics and biologicals direct from formulators—with same-day Form IX and 48-hour regional dispatch.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="#catalog" id="heroPrimaryCta" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-shield hover:bg-shield-deep text-white text-sm font-semibold transition">
+              <span>Explore Wholesale Rates</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            </a>
+            <a href="#qr-verify" id="heroSecondaryCta" class="inline-flex items-center px-5 py-3.5 rounded-lg border hairline bg-white hover:bg-stonewarm text-ink text-sm font-semibold transition">
+              Verify Batch QR
+            </a>
+          </div>
+
+          <div class="grid grid-cols-3 gap-6 pt-6 border-t hairline max-w-lg">
+            <div>
+              <div class="font-mono text-xl sm:text-2xl font-semibold text-ink tabular-nums">100%</div>
+              <div data-i18n="statQrVerified" class="text-xs text-muted mt-0.5">QR &amp; Form IX Verified</div>
+            </div>
+            <div class="border-l hairline pl-5">
+              <div class="font-mono text-xl sm:text-2xl font-semibold text-ink tabular-nums">24–48h</div>
+              <div data-i18n="statDispatch" class="text-xs text-muted mt-0.5">Outbreak Dispatch</div>
+            </div>
+            <div class="border-l hairline pl-5">
+              <div class="font-mono text-xl sm:text-2xl font-semibold text-shield tabular-nums">+5–7%</div>
+              <div data-i18n="statMarginLift" class="text-xs text-muted mt-0.5">Dealer Margin Lift</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 relative">
+          <div class="rounded-2xl overflow-hidden border hairline bg-white p-2 shadow-sm">
+            <div class="relative aspect-[16/11] rounded-xl overflow-hidden bg-ink">
+              <img src="assets/hero.webp" alt="Precision Indian agriculture" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent"></div>
+              <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 text-white text-xs font-mono">
+                <span>GT ROAD PILOT BELT • 150 KM RADIUS</span>
+                <span class="px-2.5 py-1 rounded bg-white/15 backdrop-blur border border-white/20">200+ LICENSED DEALERS</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:absolute lg:-bottom-6 lg:-left-6 mt-4 lg:mt-0 bg-white border hairline rounded-xl p-4 shadow-lg lg:max-w-xs">
+            <div class="flex items-center justify-between gap-4 pb-2 mb-2 border-b hairline">
+              <span class="font-mono text-[10px] font-semibold uppercase tracking-widest text-shield">Rule 10(4A) Ready</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-50 text-shield font-mono text-[10px] font-semibold">ZERO-NAKLI</span>
+            </div>
+            <div class="text-xs font-bold text-ink">Pre-Audited Formulator Supply</div>
+            <p class="text-[11px] text-muted mt-1 leading-relaxed">Every carton ships with GTIN QR verification, NABL lab check, and digital Form IX endorsement.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust & Compliance Proof Strip -->
+    <div class="bg-stonewarm/70 border-b hairline py-4 px-4">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-[11px] font-mono text-muted">
+        <span class="uppercase tracking-widest font-semibold text-ink">Verified Infrastructure:</span>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <span>CIB&amp;RC Sec 9(3)/9(4)</span>
+          <span>NABL Batch Tested</span>
+          <span>2025–26 QR Mandate</span>
+          <span>Agri-NBFC Credit: Samunnati • Jai Kisan • Arya.ag</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Architectural 4-Pillar Trust Grid + Stakeholder Switcher -->
+    <section id="platform" class="bg-white border-b hairline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x hairline">
+        <div class="p-6 sm:p-8 space-y-2">
+          <div class="font-mono text-[11px] text-shield font-semibold">01 / ZERO-NAKLI</div>
+          <h3 class="font-bold text-ink text-sm">CIB&amp;RC &amp; QR Pre-Audit</h3>
+          <p class="text-xs text-muted leading-relaxed">Every supplier's Section 9(3)/9(4) registration and mandatory QR payload is verified before listing.</p>
+        </div>
+        <div class="p-6 sm:p-8 space-y-2">
+          <div class="font-mono text-[11px] text-amberx font-semibold">02 / MANDI SPEED</div>
+          <h3 class="font-bold text-ink text-sm">24–48 Hr Milk-Run Dispatch</h3>
+          <p class="text-xs text-muted leading-relaxed">Regional micro-warehouses fulfill urgent spray orders during narrow 5-day pest outbreak windows.</p>
+        </div>
+        <div class="p-6 sm:p-8 space-y-2">
+          <div class="font-mono text-[11px] text-ink font-semibold">03 / ONE-CLICK FORM IX</div>
+          <h3 class="font-bold text-ink text-sm">Instant Digital Licensing</h3>
+          <p class="text-xs text-muted leading-relaxed">Automated Principal Certificate issuance and HSN 3808 GST billing eliminate paperwork bottlenecks.</p>
+        </div>
+        <div class="p-6 sm:p-8 space-y-2">
+          <div class="font-mono text-[11px] text-shield font-semibold">04 / HYBRID PORTFOLIO</div>
+          <h3 class="font-bold text-ink text-sm">Synthetics + Bio-Pesticides</h3>
+          <p class="text-xs text-muted leading-relaxed">Pair high-velocity staple molecules with 22–35% margin biologicals and PGRs to lift counter profit.</p>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+          <div>
+            <div class="font-mono text-xs uppercase tracking-widest text-amberx font-semibold">Ecosystem Value</div>
+            <h2 id="stakeholderSectionTitle" class="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">Designed for every link in the trade.</h2>
+          </div>
+          <div class="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-stonewarm border hairline">
+            <button type="button" data-stakeholder="retailers" class="stakeholder-tab px-4 py-2 rounded-lg text-xs font-semibold bg-white text-ink shadow-sm transition cursor-pointer">Agro Retailers</button>
+            <button type="button" data-stakeholder="fpos" class="stakeholder-tab px-4 py-2 rounded-lg text-xs font-semibold text-muted hover:text-ink transition cursor-pointer">FPOs</button>
+            <button type="button" data-stakeholder="formulators" class="stakeholder-tab px-4 py-2 rounded-lg text-xs font-semibold text-muted hover:text-ink transition cursor-pointer">Formulators</button>
+          </div>
+        </div>
+
+        <div id="stakeholderCard" class="rounded-2xl border hairline bg-canvas p-6 sm:p-10 grid lg:grid-cols-12 gap-8 items-start"></div>
+      </div>
+    </section>
+
+    <!-- Wholesale Rate Ledger -->
+    <section id="catalog" class="py-14 sm:py-20 border-b hairline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+          <div>
+            <div class="font-mono text-xs uppercase tracking-widest text-shield font-semibold">Live Wholesale Rate Card</div>
+            <h2 id="catalogSectionTitle" class="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">Transparent case pricing &amp; slab margins.</h2>
+            <p class="text-xs text-muted mt-1.5">SKU badges show base wholesale margin within each category range; bundle offers apply separately at checkout.</p>
+          </div>
+          <div class="w-full lg:w-80">
+            <input id="catalogSearch" type="text" placeholder="Search molecule, pest, or CIR no..." class="w-full px-4 py-2.5 rounded-lg border hairline bg-white text-sm text-ink focus:outline-none focus:border-shield" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mb-8">
+          <button type="button" data-cat="All" class="cat-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-ink text-white transition cursor-pointer">All SKUs</button>
+          <button type="button" data-cat="Insecticides" class="cat-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white border hairline text-muted hover:text-ink transition cursor-pointer">Insecticides (8–14%)</button>
+          <button type="button" data-cat="Fungicides" class="cat-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white border hairline text-muted hover:text-ink transition cursor-pointer">Fungicides (12–18%)</button>
+          <button type="button" data-cat="Herbicides" class="cat-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white border hairline text-muted hover:text-ink transition cursor-pointer">Herbicides (10–16%)</button>
+          <button type="button" data-cat="Bio-Pesticides & PGRs" class="cat-btn px-3.5 py-2 rounded-lg text-xs font-semibold bg-white border hairline text-muted hover:text-ink transition cursor-pointer">Bio &amp; PGRs (22–35%)</button>
+        </div>
+
+        <div id="catalogGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </div>
+    </section>
+
+    <!-- Zero-Nakli QR Batch Inspector -->
+    <section id="qr-verify" class="py-14 sm:py-20 bg-white border-b hairline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10 items-start">
+        <div class="lg:col-span-5 space-y-5">
+          <div class="font-mono text-xs uppercase tracking-widest text-amberx font-semibold">Zero-Nakli Traceability</div>
+          <h2 id="qrSectionTitle" class="font-serif text-3xl sm:text-4xl font-semibold text-ink leading-tight">Verify carton QR before shelf placement.</h2>
+          <p class="text-sm text-muted leading-relaxed">
+            Test sample batch codes such as <code class="font-mono text-xs bg-stonewarm px-1.5 py-0.5 rounded">RA-CLR-2026-884</code> or try <code class="font-mono text-xs bg-stonewarm px-1.5 py-0.5 rounded">FAKE-999</code> to see counterfeit flagging in action.
+          </p>
+          <form id="qrLookupForm" class="flex flex-col sm:flex-row gap-2.5">
+            <input id="qrCodeInput" type="text" autocomplete="off" placeholder="Enter batch code (e.g. RA-CLR-2026-884)" class="flex-1 px-4 py-2.5 rounded-lg border hairline bg-canvas font-mono text-sm text-ink focus:outline-none focus:border-shield" />
+            <button type="submit" class="px-5 py-2.5 rounded-lg bg-shield hover:bg-shield-deep text-white text-sm font-semibold transition cursor-pointer whitespace-nowrap">
+              Verify Batch
+            </button>
+          </form>
+          <div class="flex flex-wrap gap-2 text-xs font-mono">
+            <button type="button" data-sample-qr="RA-CLR-2026-884" class="sample-qr-btn px-2.5 py-1 rounded border hairline bg-canvas hover:bg-stonewarm text-ink cursor-pointer">RA-CLR-2026-884</button>
+            <button type="button" data-sample-qr="FAKE-999" class="sample-qr-btn px-2.5 py-1 rounded border hairline bg-rose-50 hover:bg-rose-100 text-rose-800 cursor-pointer">FAKE-999</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div id="qrResultBox" class="rounded-2xl border hairline bg-canvas p-6 min-h-[220px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instant Form IX Desk -->
+    <section id="onboarding" class="py-14 sm:py-20 border-b hairline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10 items-start">
+        <div class="lg:col-span-6 space-y-4">
+          <div class="font-mono text-xs uppercase tracking-widest text-shield font-semibold">Rule 10(4A) Principal Certificate</div>
+          <h2 id="formIxSectionTitle" class="font-serif text-3xl sm:text-4xl font-semibold text-ink">Instant Form IX Preview &amp; Endorsement Desk</h2>
+          <p class="text-sm text-muted leading-relaxed">
+            Enter your licensed shop details, Form VIII retail license number, and 15-character GSTIN (HSN 3808) to validate formatting and preview endorsement status.
+          </p>
+
+          <form id="formIxForm" class="bg-white rounded-2xl border hairline p-6 space-y-4">
+            <div>
+              <label for="kycShop" class="block text-xs font-semibold text-ink mb-1">Shop / Agro Center Name *</label>
+              <input id="kycShop" type="text" value="Kisan Seva Kendra" class="w-full px-3.5 py-2 rounded-lg border hairline bg-canvas text-sm text-ink" />
+            </div>
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label for="kycDistrict" class="block text-xs font-semibold text-ink mb-1">District</label>
+                <input id="kycDistrict" type="text" value="Karnal, Haryana" class="w-full px-3.5 py-2 rounded-lg border hairline bg-canvas text-sm text-ink" />
+              </div>
+              <div>
+                <label for="kycLicense" class="block text-xs font-semibold text-ink mb-1">Form VIII Retail License No. *</label>
+                <input id="kycLicense" type="text" value="HR/KNL/PEST/2025/0418" class="w-full px-3.5 py-2 rounded-lg border hairline bg-canvas font-mono text-sm text-ink" />
+              </div>
+            </div>
+            <div>
+              <label for="kycGst" class="block text-xs font-semibold text-ink mb-1">GSTIN (HSN 3808) *</label>
+              <input id="kycGst" type="text" maxlength="15" value="06AABCK1234F1Z5" class="w-full px-3.5 py-2 rounded-lg border hairline bg-canvas font-mono text-sm text-ink uppercase" />
+            </div>
+            <div id="formIxValidationBox" class="hidden rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1"></div>
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <button id="previewFormIxBtn" type="submit" class="px-4 py-2.5 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
+                Validate &amp; Preview Form IX
+              </button>
+              <button id="printFormIxBtn" type="button" class="px-4 py-2.5 rounded-lg border hairline bg-white hover:bg-stonewarm text-ink text-xs font-semibold transition cursor-pointer">
+                Generate Endorsed Certificate
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div id="formIxPreviewCard" class="rounded-2xl border hairline bg-white p-6 sm:p-8 space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Unit Economics Chart -->
+    <section id="economics" class="py-14 sm:py-20 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-2xl mb-8">
+          <div class="font-mono text-xs uppercase tracking-widest text-shield font-semibold">Pilot Unit Economics</div>
+          <h2 class="font-serif text-3xl sm:text-4xl font-semibold text-ink mt-1">Category Margin Ranges Across Crop Protection</h2>
+        </div>
+        <div class="rounded-2xl border hairline bg-canvas p-6">
+          <canvas id="marginChart" height="110"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Order Sheet Drawer -->
+  <aside id="cartDrawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white border-l hairline shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col no-print">
+    <div class="p-4 border-b hairline flex items-center justify-between">
+      <h3 class="font-bold text-sm text-ink">Wholesale Order Sheet</h3>
+      <button id="closeCartBtn" type="button" class="px-2.5 py-1 rounded border hairline text-xs font-semibold text-muted hover:text-ink cursor-pointer">Close</button>
+    </div>
+
+    <div class="p-4 bg-canvas border-b hairline space-y-3">
+      <div id="bundleStatusPill" class="text-xs font-mono text-muted"></div>
+      <div>
+        <div class="flex justify-between text-xs font-mono mb-1">
+          <span id="deliveryProgressLabel" class="text-ink font-semibold"></span>
+          <span id="deliveryProgressPct" class="text-muted">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-stonewarm overflow-hidden">
+          <div id="deliveryProgressBar" class="h-full bg-shield transition-all duration-200" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <button type="button" data-pay="upi" class="pay-mode-btn px-3 py-2 rounded-lg border border-shield bg-emerald-50 text-shield font-semibold cursor-pointer">
+          UPI / RTGS (2% CD)
+        </button>
+        <button type="button" data-pay="bnpl" class="pay-mode-btn px-3 py-2 rounded-lg border hairline bg-white text-muted font-semibold cursor-pointer">
+          NBFC BNPL (0% CD)
+        </button>
+      </div>
+    </div>
+
+    <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+
+    <div class="p-4 border-t hairline bg-canvas space-y-4">
+      <div id="cartSummary" class="space-y-1.5 text-xs"></div>
+      <div id="checkoutFeedback" class="hidden rounded-lg p-2.5 text-xs"></div>
+      <button id="checkoutBtn" type="button" class="w-full py-3 rounded-lg bg-shield hover:bg-shield-deep disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer">
+        Confirm Wholesale Order
+      </button>
+    </div>
+  </aside>
+
+
+  <!-- Role-specific dashboard shell: the public marketplace remains shared. -->
+  <section id="roleDashboard" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+      <div><p class="text-xs uppercase tracking-widest font-mono text-shield">RakshaAgro Account</p><h1 id="dashboardTitle" class="font-serif text-3xl font-semibold text-ink mt-1">Dashboard</h1><p id="dashboardSubtitle" class="text-sm text-muted mt-1"></p></div>
+      <button id="dashboardSignOut" class="px-4 py-2 rounded-lg border hairline text-sm font-semibold">Sign out</button>
+    </div>
+    <div id="farmerDashboard" class="hidden grid md:grid-cols-3 gap-4">
+      <article class="rounded-2xl bg-white border hairline p-5 md:col-span-2"><h2 class="font-semibold text-ink">My farm profile</h2><p class="text-sm text-muted mt-1">Keep your location and crops updated to get relevant support.</p>
+        <form id="farmerProfileForm" class="grid sm:grid-cols-2 gap-3 mt-4">
+          <input name="full_name" required placeholder="Full name" class="border hairline rounded-lg p-3 text-sm"/>
+          <input name="village" required placeholder="Village" class="border hairline rounded-lg p-3 text-sm"/>
+          <input name="district" required placeholder="District" class="border hairline rounded-lg p-3 text-sm"/>
+          <input name="state" required placeholder="State" value="Karnataka" class="border hairline rounded-lg p-3 text-sm"/>
+          <input name="crops" placeholder="Crops (comma separated)" class="border hairline rounded-lg p-3 text-sm"/>
+          <input name="land_acres" type="number" min="0" step="0.1" placeholder="Land (acres)" class="border hairline rounded-lg p-3 text-sm"/>
+          <button class="sm:col-span-2 bg-shield text-white rounded-lg py-3 text-sm font-semibold">Save farm profile</button>
+        </form>
+      </article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold text-ink">Ask for crop support</h2>
+        <form id="farmerEnquiryForm" class="space-y-3 mt-4">
+          <input name="crop" required placeholder="Crop" class="w-full border hairline rounded-lg p-3 text-sm"/>
+          <input name="issue" required placeholder="Issue / pest observed" class="w-full border hairline rounded-lg p-3 text-sm"/>
+          <textarea name="notes" placeholder="Additional details" class="w-full border hairline rounded-lg p-3 text-sm"></textarea>
+          <button class="w-full bg-shield text-white rounded-lg py-3 text-sm font-semibold">Submit enquiry</button>
+        </form>
+      </article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Product discovery</h2><p class="text-sm text-muted mt-2">Browse crop-protection products and verify batch QR codes from the marketplace.</p><a href="#catalog" class="inline-block mt-4 text-sm text-shield font-semibold">Explore products →</a></article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Authenticity check</h2><p class="text-sm text-muted mt-2">Use the Zero-Nakli batch verifier before purchase.</p><a href="#qr-verify" class="inline-block mt-4 text-sm text-shield font-semibold">Verify a batch →</a></article>
+    </div>
+    <div id="dealerDashboard" class="hidden grid md:grid-cols-3 gap-4">
+      <article class="rounded-2xl bg-white border hairline p-5 md:col-span-2"><h2 class="font-semibold">Wholesale procurement</h2><p class="text-sm text-muted mt-2">Access wholesale catalogue, carton pricing and order sheet.</p><a href="#catalog" class="inline-block mt-4 text-sm text-shield font-semibold">Open wholesale catalogue →</a></article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Dealer KYC</h2><p class="text-sm text-muted mt-2">Complete shop, GSTIN and Form VIII details for verification.</p><a href="#onboarding" class="inline-block mt-4 text-sm text-shield font-semibold">Manage KYC / Form IX →</a></article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Order sheet</h2><p class="text-sm text-muted mt-2">Review cartons and submit wholesale orders after KYC approval.</p><button id="dealerOpenCart" class="mt-4 text-sm text-shield font-semibold">Open order sheet →</button></article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Batch verification</h2><p class="text-sm text-muted mt-2">Check batch authenticity before stocking and billing.</p><a href="#qr-verify" class="inline-block mt-4 text-sm text-shield font-semibold">Verify batch →</a></article>
+    </div>
+    <p id="dashboardFeedback" class="text-sm mt-4" role="status"></p>
+  </section>
+\n  <!-- Sticky Bottom Bar (Mobile / Tablet) -->
+  <div id="mobileOrderBar" class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur border-t hairline px-4 py-3 flex items-center justify-between gap-3 no-print">
+    <div id="mobOrderMeta" class="text-xs font-mono text-ink truncate"></div>
+    <button id="mobOpenCartBtn" type="button" class="px-4 py-2 rounded-lg bg-shield text-white text-xs font-semibold shrink-0 cursor-pointer">
+      View Order Sheet →
+    </button>
+  </div>
+
+  <!-- Dealer Sign-In Modal -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl border hairline max-w-sm w-full p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm text-ink">RakshaAgro Login (Phone OTP)</h3>
+        <button id="closeAuthModalBtn" type="button" class="text-xs text-muted hover:text-ink cursor-pointer">✕</button>
+      </div>
+      <p id="authSessionStatus" class="text-xs text-muted">Status: Signed out</p>
+      <div class="space-y-2">
+        <div class="text-xs font-semibold text-ink">Continue as</div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="rounded-lg border hairline p-3 flex items-center gap-2 cursor-pointer"><input type="radio" name="accountRole" value="farmer" checked /> Farmer</label>
+          <label class="rounded-lg border hairline p-3 flex items-center gap-2 cursor-pointer"><input type="radio" name="accountRole" value="dealer" /> Dealer</label>
+        </div>
+      </div>
+      <div class="space-y-3">
+        <input id="dealerPhoneInput" type="tel" placeholder="10-digit mobile (e.g. 9812000001)" class="w-full px-3.5 py-2 rounded-lg border hairline text-sm font-mono" />
+        <button id="sendOtpBtn" type="button" class="w-full py-2 rounded-lg border hairline bg-stonewarm hover:bg-stone-200 text-xs font-semibold text-ink cursor-pointer">
+          Send OTP
+        </button>
+        <input id="dealerOtpInput" type="text" maxlength="6" placeholder="Enter 6-digit OTP (demo: 123456)" class="w-full px-3.5 py-2 rounded-lg border hairline text-sm font-mono" />
+        <button id="verifyOtpBtn" type="button" class="w-full py-2.5 rounded-lg bg-shield hover:bg-shield-deep text-white text-xs font-semibold cursor-pointer">
+          Verify &amp; Sign In
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="hidden fixed bottom-24 lg:bottom-6 right-4 z-50 px-4 py-2.5 rounded-xl bg-ink text-white text-xs font-medium shadow-lg no-print"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

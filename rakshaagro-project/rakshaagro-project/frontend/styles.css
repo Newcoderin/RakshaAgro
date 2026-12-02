@@ -1,0 +1,44 @@
+:root {
+  --canvas: #FAF9F6;
+  --stonewarm: #F2F0EA;
+  --shield: #14452F;
+  --shield-deep: #0C2B1D;
+  --ink: #141B1F;
+  --muted: #52606D;
+  --amberx: #D97706;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hairline {
+  border-color: #E5E2DA;
+}
+
+@media (max-width: 1023px) {
+  button,
+  select,
+  input {
+    min-height: 40px;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  #onboarding {
+    padding: 0 !important;
+    border: none !important;
+  }
+}
