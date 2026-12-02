@@ -11,17 +11,17 @@ app.set('trust proxy', 1); // Required for express-rate-limit behind Vercel prox
 app.use(helmet());
 
 // Normalize ALLOWED_ORIGIN (supports comma-separated list and strips trailing slashes)
-const rawOrigins = (process.env.ALLOWED_ORIGIN || '*')
+const rawOrigins = (process.env.ALLOWED_ORIGIN || '')
   .split(',')
   .map(o => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || rawOrigins.includes('*') || rawOrigins.includes(origin.replace(/\/+$/, ''))) {
+    if (!origin || (rawOrigins.length > 0 && (rawOrigins.includes('*') || rawOrigins.includes(origin.replace(/\/+$/, ''))))) {
       return cb(null, true);
     }
-    return cb(new Error('Not allowed by CORS'));
+    return cb(null, false);
   }
 }));
 
@@ -62,12 +62,17 @@ async function requireAuth(req, res, next) {
 
 function requireRole(role) {
   return async (req, res, next) => {
-    const { data: profile, error } = await supabase
-      .from('profiles').select('role').eq('id', req.user.id).maybeSingle();
-    if (error || !profile) return res.status(403).json({ error: 'Complete account setup first.' });
-    if (profile.role !== role) return res.status(403).json({ error: `This action is available to ${role} accounts only.` });
-    req.profile = profile;
-    next();
+    try {
+      const { data: profile, error } = await supabase
+        .from('profiles').select('role').eq('id', req.user.id).maybeSingle();
+      if (error) return res.status(500).json({ error: 'Could not verify account permissions.' });
+      if (!profile) return res.status(403).json({ error: 'Complete account setup first.' });
+      if (profile.role !== role) return res.status(403).json({ error: `This action is available to ${role} accounts only.` });
+      req.profile = profile;
+      next();
+    } catch (_err) {
+      res.status(500).json({ error: 'Could not verify account permissions.' });
+    }
   };
 }
 
@@ -248,7 +253,7 @@ app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (
     const form_viii_retail_no = cleanText(req.body.form_viii_retail_no, 80);
     const gstin = typeof req.body.gstin === 'string' ? req.body.gstin.trim().toUpperCase() : '';
 
-    if (!shop_name || !owner_name || !isUuid(hub_id) || !form_viii_retail_no || !isValidGstin(gstin)) {
+    if (!shop_name || shop_name.length > 120 || !owner_name || owner_name.length > 120 || !isUuid(hub_id) || !/^[A-Z0-9/\\-]{5,32}$/.test(form_viii_retail_no) || !isValidGstin(gstin)) {
       return res.status(400).json({ error: 'Enter valid shop and owner names, an active hub, Form VIII license number and 15-character GSTIN.' });
     }
     if (!['retailer', 'fpo'].includes(dealer_type)) {
