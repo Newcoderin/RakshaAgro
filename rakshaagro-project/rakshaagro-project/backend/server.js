@@ -96,7 +96,7 @@ app.get('/api/health', (_req, res) => {
 app.post('/api/auth/send-otp', otpSendLimiter, requireDb, async (req, res) => {
   try {
     const { phone } = req.body;
-    if (typeof phone !== 'string' || !/^\\+[1-9]\\d{7,14}$/.test(phone.trim())) return res.status(400).json({ error: 'Enter a valid phone number in international format (e.g., +919876543210).' });
+    if (typeof phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(phone.trim())) return res.status(400).json({ error: 'Enter a valid phone number in international format (e.g., +919876543210).' });
     const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
     if (error) return res.status(400).json({ error: error.message });
     res.json({ sent: true, message: 'OTP sent to your mobile.' });
@@ -109,7 +109,7 @@ app.post('/api/auth/verify-otp', otpVerifyLimiter, requireDb, async (req, res) =
   try {
     const { phone, otp, token } = req.body;
     const code = otp || token;
-    if (typeof phone !== 'string' || !/^\\+[1-9]\\d{7,14}$/.test(phone.trim()) || typeof code !== 'string' || !/^\\d{6}$/.test(code)) return res.status(400).json({ error: 'A valid international phone number and 6-digit OTP are required.' });
+    if (typeof phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(phone.trim()) || typeof code !== 'string' || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'A valid international phone number and 6-digit OTP are required.' });
     const { data, error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: code, type: 'sms' });
     if (error || !data?.session) return res.status(401).json({ error: error?.message || 'Invalid OTP' });
 
