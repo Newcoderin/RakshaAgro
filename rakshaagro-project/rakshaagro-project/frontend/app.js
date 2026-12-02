@@ -338,7 +338,7 @@ function renderStakeholder() {
       </div>
     </div>
     <div class="lg:col-span-5 bg-white border hairline rounded-xl p-5 space-y-3">
-      <div class="font-mono text-[10px] uppercase tracking-widest text-muted pb-2 border-b hairline">Verified Commercial Outcomes</div>
+      <div class="font-mono text-[10px] uppercase tracking-widest text-muted pb-2 border-b hairline">Platform workflow</div>
       ${data.stats.map((s, idx) => `
         <div class="flex items-center justify-between py-2 border-b hairline last:border-b-0 text-sm">
           <span class="font-semibold text-ink">${escapeHtml(s)}</span>
@@ -380,14 +380,14 @@ function renderCatalog() {
       ? '<svg class="w-4 h-4 text-shield shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6m-5 0v3l-3 4.5V19a2 2 0 002 2h6a2 2 0 002-2v-8.5L14 6V3"/></svg>'
       : '<svg class="w-4 h-4 text-amberx shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 7l2-3h10l2 3v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7zm4 4h6"/></svg>';
     const catRange = CATEGORY_MARGIN_RANGES[item.category] || item.margin;
-    const marginText = t('baseMarginLabel')(item.margin, catRange);
+    const marginText = '';
 
     return `
       <div class="bg-white rounded-xl border hairline p-5 flex flex-col justify-between hover:border-shield/50 transition">
         <div>
           <div class="flex items-start justify-between gap-2 mb-3">
             <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${item.category.includes('Bio') ? 'text-shield font-semibold' : 'text-muted'}">${packIcon}${escapeHtml(item.category)}</span>
-            <span class="px-2 py-0.5 rounded bg-amber-50 text-amberx font-mono text-[10px] font-semibold text-right">${escapeHtml(marginText)}</span>
+            
           </div>
           <h3 class="font-bold text-ink text-[15px] leading-snug">${escapeHtml(item.name)}</h3>
           <p class="text-xs text-muted mt-1">${escapeHtml(item.pest)}</p>
@@ -398,7 +398,7 @@ function renderCatalog() {
         </div>
         <div class="mt-4 pt-3 border-t hairline flex items-center justify-between gap-3">
           <div>
-            <div class="text-[10px] font-mono uppercase text-muted">Case Rate</div>
+            <div class="text-[10px] font-mono uppercase text-muted">Wholesale case price</div>
             <div class="font-mono text-lg font-bold text-ink tabular-nums">${formatPaiseInr(toPaise(item.price))}</div>
           </div>
           <button type="button" data-add-id="${escapeHtml(item.id)}" class="add-to-cart-btn px-3.5 py-2 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
