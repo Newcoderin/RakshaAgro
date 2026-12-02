@@ -40,7 +40,7 @@ const I18N = {
   en: {
     langToggledToast: 'Language set to English',
     heroHeadline: 'Verified crop protection, delivered at <span class="italic text-shield">mandi speed.</span>',
-    heroSubtext: 'Built for licensed agro-dealers and FPOs who refuse to compromise on authenticity or margins. Source CIB&RC-audited synthetics and biologicals direct from formulators—with same-day Form IX and 48-hour regional dispatch.',
+    heroSubtext: 'A procurement workspace for licensed agro-dealers and FPOs. Discover crop-protection products, review available batch information and manage wholesale orders through one streamlined platform.',
     heroPrimaryCta: 'Explore Wholesale Rates',
     heroSecondaryCta: 'Verify Batch QR',
     addedCartonToast: 'Added carton to Order Sheet',
@@ -131,21 +131,21 @@ const FALLBACK_DATA = {
   stakeholders: {
     retailers: {
       title: 'Agro-Input Retailers & Local Dealers',
-      badge: 'Zero Legal Risk • Higher Margins',
+      badge: 'Product traceability • Clear procurement',
       pain: 'Fear of spurious batches ruining farmer trust, tight Kharif/Rabi working capital, and opaque distributor schemes.',
-      solution: '100% batch & QR traceability, instant Form IX Principal Certificate generation, and 5–7% extra slab margins plus 2% UPI Cash Discount.',
-      stats: ['₹800–₹1,500 extra profit / carton', 'Same-day digital Form IX PDF', '24–48 hr outbreak dispatch']
+      solution: 'Review available batch records, prepare draft dealer documents and compare listed wholesale pricing and applicable checkout terms.',
+      stats: ['Product and batch information', 'Dealer document preparation', 'Wholesale order management']
     },
     fpos: {
       title: 'Farmer Producer Organizations (FPOs)',
-      badge: 'Bulk Aggregation • Transparent Billing',
+      badge: 'Bulk procurement • Order visibility',
       pain: 'Delayed deliveries during pest surges and inconsistent batch quality across third-party aggregators.',
-      solution: 'Consolidated wholesale slabs, HSN 3808 tax-ready invoicing, and QR-verified biologicals + synthetics.',
+      solution: 'Explore available product documentation, consolidate procurement requirements and review order information.',
       stats: ['Single-invoice FPO procurement', 'Verified CIR & QR batch trails', 'Predictable season dispatch']
     },
     formulators: {
       title: 'CIB&RC-Registered Formulators',
-      badge: 'Direct Market Access • Channel Integrity',
+      badge: 'Direct distribution • Batch records'],
       pain: 'Channel leakage, counterfeit lookalikes damaging brand equity, and slow collection cycles.',
       solution: 'Direct wholesale distribution to licensed counters with full batch-level traceability.',
       stats: ['Brand protection via QR checks', 'Structured dealer onboarding', 'Regional demand visibility']
