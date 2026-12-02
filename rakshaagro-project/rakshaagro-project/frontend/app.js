@@ -1,6 +1,6 @@
 // Backend API configuration: set to 'http://localhost:4000' or your deployed API URL.
 // Leave empty ('') for static GitHub Pages mode with data/catalog.json fallback.
-const API_BASE_URL = 'https://raksha-agro.vercel.app';
+const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:4000' : (window.location.hostname.endsWith('.vercel.app') ? window.location.origin : '');
 let authToken = null;
 let activeDealer = null;
 let activeProfile = null;
@@ -28,11 +28,19 @@ const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$
 const LICENSE_PATTERN = /^[A-Z0-9\/\-]{5,32}$/;
 const BATCH_CODE_PATTERN = /^[A-Z0-9\-]{3,40}$/;
 
+
+// Escape untrusted text before interpolating it into HTML templates.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
 const I18N = {
   en: {
     langToggledToast: 'Language set to English',
     heroHeadline: 'Verified crop protection, delivered at <span class="italic text-shield">mandi speed.</span>',
-    heroSubtext: 'Built for licensed agro-dealers and FPOs who refuse to compromise on authenticity or margins. Source CIB&RC-audited synthetics and biologicals direct from formulators—with same-day Form IX and 48-hour regional dispatch.',
+    heroSubtext: 'A procurement workspace for licensed agro-dealers and FPOs. Discover crop-protection products, review available batch information and manage wholesale orders through one streamlined platform.',
     heroPrimaryCta: 'Explore Wholesale Rates',
     heroSecondaryCta: 'Verify Batch QR',
     addedCartonToast: 'Added carton to Order Sheet',
@@ -47,7 +55,7 @@ const I18N = {
     authRequiredMsg: 'Sign in via Dealer Login (Phone OTP) before confirming an order.',
     emptyCartMsg: 'Your order sheet is empty. Add at least one carton first.',
     duplicateOrderBlocked: 'Order submission is already in progress.',
-    orderConfirmedMsg: (id) => `Wholesale order confirmed (${id}).`,
+    orderConfirmedMsg: (id) => `Order submitted and awaiting payment (${id}).`,
     qrInvalidFormat: 'Enter a valid batch code (3–40 letters, numbers, or hyphens).',
     qrFakeTitle: 'COUNTERFEIT / FRAUD ALERT (FAKE)',
     qrFakeDesc: 'Flagged as counterfeit/test-fraudulent batch code. Do not sell, stock, or apply.',
@@ -56,9 +64,9 @@ const I18N = {
     qrValidTitle: 'VERIFIED AUTHENTIC BATCH',
     antidoteHeading: 'First Aid & Antidote Guidance',
     draftBadge: 'DRAFT / UNVERIFIED PREVIEW',
-    endorsedBadge: 'VERIFIED ENDORSEMENT',
+    endorsedBadge: 'ISSUER REVIEW REQUIRED',
     draftDisclaimer: 'Draft / Unverified Preview — format checked; not legally endorsed until verified by an authorized issuer.',
-    endorsedDisclaimer: 'Endorsed against verified dealer credentials.',
+    endorsedDisclaimer: 'This document is not an official certificate. Formal endorsement must be completed by the competent authority.',
     baseMarginLabel: (margin, range) => `${margin} Base Margin (${range})`,
     bundleActiveBadge: (bio, chem) => `1:3 Bio-Bundle Active (${bio} Bio + ${chem} Chem) — promo terms at checkout`,
     bundleTipBadge: 'Bundle Tip: Pair 1 Bio + 3 Chem SKUs (separate from base SKU margin)',
@@ -66,7 +74,7 @@ const I18N = {
   hi: {
     langToggledToast: 'भाषा हिंदी में बदली गई',
     heroHeadline: 'असली सुरक्षा, <span class="italic text-shield">मंडी स्पीड</span> पर सीधी डिलीवरी।',
-    heroSubtext: '100% CIB&RC प्रमाणित और QR-वेरिफाइड कीटनाशक व बायो-पेस्टीसाइड सीधे फॉर्म्युलेटर से मंगवाएं — तुरंत डिजिटल Form IX और 48 घंटे में डिलीवरी के साथ।',
+    heroSubtext: 'लाइसेंस प्राप्त कृषि-इनपुट डीलरों और FPOs के लिए एक procurement platform। उत्पाद खोजें, उपलब्ध बैच जानकारी देखें और थोक ऑर्डर प्रबंधित करें।',
     heroPrimaryCta: 'होलसेल रेट देखें',
     heroSecondaryCta: 'बैच QR वेरिफाई करें',
     addedCartonToast: 'कार्टन ऑर्डर शीट में जोड़ा गया',
@@ -90,9 +98,9 @@ const I18N = {
     qrValidTitle: 'सत्यापित असली बैच',
     antidoteHeading: 'प्राथमिक उपचार और एंटीडोट निर्देश',
     draftBadge: 'ड्राफ्ट / असत्यापित पूर्वावलोकन',
-    endorsedBadge: 'सत्यापित पृष्ठांकन',
+    endorsedBadge: 'जारीकर्ता की समीक्षा आवश्यक',
     draftDisclaimer: 'ड्राफ्ट / असत्यापित पूर्वावलोकन — केवल प्रारूप जांचा गया है; सत्यापन के बिना मान्य प्रमाणपत्र नहीं।',
-    endorsedDisclaimer: 'सत्यापित डीलर विवरण के आधार पर पृष्ठांकित।',
+    endorsedDisclaimer: 'यह आधिकारिक प्रमाणपत्र नहीं है। औपचारिक पृष्ठांकन सक्षम प्राधिकारी द्वारा किया जाना चाहिए।',
     baseMarginLabel: (margin, range) => `${margin} मूल मार्जिन (${range})`,
     bundleActiveBadge: (bio, chem) => `1:3 बायो-बंडल सक्रिय (${bio} Bio + ${chem} Chem) — चेकआउट पर लागू`,
     bundleTipBadge: 'बंडल सुझाव: 1 Bio + 3 Chem SKU मिलाएं (मूल SKU मार्जिन से अलग)',
@@ -123,21 +131,21 @@ const FALLBACK_DATA = {
   stakeholders: {
     retailers: {
       title: 'Agro-Input Retailers & Local Dealers',
-      badge: 'Zero Legal Risk • Higher Margins',
+      badge: 'Product traceability • Clear procurement',
       pain: 'Fear of spurious batches ruining farmer trust, tight Kharif/Rabi working capital, and opaque distributor schemes.',
-      solution: '100% batch & QR traceability, instant Form IX Principal Certificate generation, and 5–7% extra slab margins plus 2% UPI Cash Discount.',
-      stats: ['₹800–₹1,500 extra profit / carton', 'Same-day digital Form IX PDF', '24–48 hr outbreak dispatch']
+      solution: 'Review available batch records, prepare draft dealer documents and compare listed wholesale pricing and applicable checkout terms.',
+      stats: ['Product and batch information', 'Dealer document preparation', 'Wholesale order management']
     },
     fpos: {
       title: 'Farmer Producer Organizations (FPOs)',
-      badge: 'Bulk Aggregation • Transparent Billing',
+      badge: 'Bulk procurement • Order visibility',
       pain: 'Delayed deliveries during pest surges and inconsistent batch quality across third-party aggregators.',
-      solution: 'Consolidated wholesale slabs, HSN 3808 tax-ready invoicing, and QR-verified biologicals + synthetics.',
+      solution: 'Explore available product documentation, consolidate procurement requirements and review order information.',
       stats: ['Single-invoice FPO procurement', 'Verified CIR & QR batch trails', 'Predictable season dispatch']
     },
     formulators: {
       title: 'CIB&RC-Registered Formulators',
-      badge: 'Direct Market Access • Channel Integrity',
+      badge: 'Direct distribution • Batch records'],
       pain: 'Channel leakage, counterfeit lookalikes damaging brand equity, and slow collection cycles.',
       solution: 'Direct wholesale distribution to licensed counters with full batch-level traceability.',
       stats: ['Brand protection via QR checks', 'Structured dealer onboarding', 'Regional demand visibility']
@@ -166,12 +174,37 @@ let STAKEHOLDERS = FALLBACK_DATA.stakeholders;
 let CATALOG = FALLBACK_DATA.catalog;
 let QR_BATCHES = FALLBACK_DATA.qrBatches;
 
+
+async function loadPublicCatalog() {
+  if (!API_BASE_URL) return;
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/catalog`);
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (!Array.isArray(payload.catalog)) return;
+    CATALOG = payload.catalog.map(product => ({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      margin: `${product.dealer_margin_pct}%`,
+      price: Number(product.wholesale_price_inr),
+      pack: product.pack_size,
+      pest: product.target_pests,
+      cir: product.cibrc_cir_no,
+    }));
+    renderCatalog();
+    renderCart();
+  } catch (_err) {
+    // Keep the local demo catalogue available when the API is unreachable.
+  }
+}
+
 let state = {
   lang: 'en',
   activeStakeholder: 'retailers',
   selectedCategory: 'All',
   searchQuery: '',
-  cart: [{ id: 'CLR-185', qty: 1 }, { id: 'NEM-150', qty: 1 }],
+  cart: [],
   paymentMode: 'upi',
   lastFormIxPreview: null,
 };
@@ -207,7 +240,8 @@ function computeCartSummary() {
   const discountPaise = state.paymentMode === 'upi'
     ? Math.round((subtotalPaise * UPI_RTGS_DISCOUNT_BPS) / 10000)
     : 0;
-  const netPayablePaise = subtotalPaise - discountPaise;
+  const deliveryFeePaise = subtotalPaise > 0 && subtotalPaise < FREE_DELIVERY_THRESHOLD_PAISE ? 42000 : 0;
+  const netPayablePaise = subtotalPaise - discountPaise + deliveryFeePaise;
   const remainingForFreeDeliveryPaise = Math.max(0, FREE_DELIVERY_THRESHOLD_PAISE - subtotalPaise);
   const qualifiesFreeDelivery = subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE;
   const deliveryPct = Math.min(100, Math.round((subtotalPaise / FREE_DELIVERY_THRESHOLD_PAISE) * 100));
@@ -216,6 +250,7 @@ function computeCartSummary() {
     totalCartons,
     subtotalPaise,
     discountPaise,
+    deliveryFeePaise,
     netPayablePaise,
     remainingForFreeDeliveryPaise,
     qualifiesFreeDelivery,
@@ -226,13 +261,24 @@ function computeCartSummary() {
   };
 }
 
-// Mobile Menu
-document.getElementById('mobileMenuBtn').addEventListener('click', () => {
-  document.getElementById('mobileMenu').classList.toggle('hidden');
+// Accessible mobile navigation
+const mobileMenuButton = document.getElementById('mobileMenuBtn');
+const mobileMenu = document.getElementById('mobileMenu');
+function setMobileMenu(open) {
+  mobileMenu.classList.toggle('hidden', !open);
+  mobileMenuButton.setAttribute('aria-expanded', String(open));
+}
+mobileMenuButton.addEventListener('click', () => {
+  setMobileMenu(mobileMenu.classList.contains('hidden'));
 });
-document.querySelectorAll('.mob-link').forEach(a => {
-  a.addEventListener('click', () => document.getElementById('mobileMenu').classList.add('hidden'));
+document.querySelectorAll('.mob-link').forEach(link => {
+  link.addEventListener('click', () => setMobileMenu(false));
 });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') setMobileMenu(false);
+});
+const footerYear = document.getElementById('footerYear');
+if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
 // Language Toggle
 function applyLanguage() {
@@ -278,24 +324,24 @@ function renderStakeholder() {
   });
   document.getElementById('stakeholderCard').innerHTML = `
     <div class="lg:col-span-7 space-y-5">
-      <div class="font-mono text-[11px] uppercase tracking-widest text-amberx font-semibold">${data.badge}</div>
-      <h3 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">${data.title}</h3>
+      <div class="font-mono text-[11px] uppercase tracking-widest text-amberx font-semibold">${escapeHtml(data.badge)}</div>
+      <h3 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">${escapeHtml(data.title)}</h3>
       <div class="grid sm:grid-cols-2 gap-5 pt-2">
         <div class="border-l-2 border-rose-400 pl-4">
           <div class="font-mono text-[10px] uppercase tracking-wider text-rose-700 font-semibold mb-1">Industry Pain Point</div>
-          <p class="text-sm text-muted leading-relaxed">${data.pain}</p>
+          <p class="text-sm text-muted leading-relaxed">${escapeHtml(data.pain)}</p>
         </div>
         <div class="border-l-2 border-shield pl-4">
           <div class="font-mono text-[10px] uppercase tracking-wider text-shield font-semibold mb-1">RakshaAgro Advantage</div>
-          <p class="text-sm text-ink leading-relaxed">${data.solution}</p>
+          <p class="text-sm text-ink leading-relaxed">${escapeHtml(data.solution)}</p>
         </div>
       </div>
     </div>
     <div class="lg:col-span-5 bg-white border hairline rounded-xl p-5 space-y-3">
-      <div class="font-mono text-[10px] uppercase tracking-widest text-muted pb-2 border-b hairline">Verified Commercial Outcomes</div>
+      <div class="font-mono text-[10px] uppercase tracking-widest text-muted pb-2 border-b hairline">Platform workflow</div>
       ${data.stats.map((s, idx) => `
         <div class="flex items-center justify-between py-2 border-b hairline last:border-b-0 text-sm">
-          <span class="font-semibold text-ink">${s}</span>
+          <span class="font-semibold text-ink">${escapeHtml(s)}</span>
           <span class="font-mono text-xs text-shield">0${idx + 1}</span>
         </div>
       `).join('')}
@@ -334,28 +380,28 @@ function renderCatalog() {
       ? '<svg class="w-4 h-4 text-shield shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6m-5 0v3l-3 4.5V19a2 2 0 002 2h6a2 2 0 002-2v-8.5L14 6V3"/></svg>'
       : '<svg class="w-4 h-4 text-amberx shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 7l2-3h10l2 3v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7zm4 4h6"/></svg>';
     const catRange = CATEGORY_MARGIN_RANGES[item.category] || item.margin;
-    const marginText = t('baseMarginLabel')(item.margin, catRange);
+    const marginText = '';
 
     return `
       <div class="bg-white rounded-xl border hairline p-5 flex flex-col justify-between hover:border-shield/50 transition">
         <div>
           <div class="flex items-start justify-between gap-2 mb-3">
-            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${item.category.includes('Bio') ? 'text-shield font-semibold' : 'text-muted'}">${packIcon}${item.category}</span>
-            <span class="px-2 py-0.5 rounded bg-amber-50 text-amberx font-mono text-[10px] font-semibold text-right">${marginText}</span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${item.category.includes('Bio') ? 'text-shield font-semibold' : 'text-muted'}">${packIcon}${escapeHtml(item.category)}</span>
+            
           </div>
-          <h3 class="font-bold text-ink text-[15px] leading-snug">${item.name}</h3>
-          <p class="text-xs text-muted mt-1">${item.pest}</p>
+          <h3 class="font-bold text-ink text-[15px] leading-snug">${escapeHtml(item.name)}</h3>
+          <p class="text-xs text-muted mt-1">${escapeHtml(item.pest)}</p>
           <div class="mt-3 pt-2.5 border-t hairline flex items-center justify-between text-[11px] font-mono text-muted">
-            <span>${item.pack}</span>
-            <span>${item.cir}</span>
+            <span>${escapeHtml(item.pack)}</span>
+            <span>${escapeHtml(item.cir)}</span>
           </div>
         </div>
         <div class="mt-4 pt-3 border-t hairline flex items-center justify-between gap-3">
           <div>
-            <div class="text-[10px] font-mono uppercase text-muted">Case Rate</div>
+            <div class="text-[10px] font-mono uppercase text-muted">Wholesale case price</div>
             <div class="font-mono text-lg font-bold text-ink tabular-nums">${formatPaiseInr(toPaise(item.price))}</div>
           </div>
-          <button type="button" data-add-id="${item.id}" class="add-to-cart-btn px-3.5 py-2 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
+          <button type="button" data-add-id="${escapeHtml(item.id)}" class="add-to-cart-btn px-3.5 py-2 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
             + Add Carton
           </button>
         </div>
@@ -418,13 +464,13 @@ function renderCart() {
       return `
         <div class="p-3.5 rounded-xl border hairline bg-canvas flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="font-bold text-xs text-ink truncate">${prod.name}</div>
-            <div class="font-mono text-[11px] text-muted">${prod.pack} • ${formatPaiseInr(linePaise)}</div>
+            <div class="font-bold text-xs text-ink truncate">${escapeHtml(prod.name)}</div>
+            <div class="font-mono text-[11px] text-muted">${escapeHtml(prod.pack)} • ${formatPaiseInr(linePaise)}</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-qty-id="${prod.id}" data-delta="-1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">−</button>
+            <button type="button" data-qty-id="${escapeHtml(prod.id)}" data-delta="-1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">−</button>
             <span class="font-mono text-xs font-bold w-5 text-center">${c.qty}</span>
-            <button type="button" data-qty-id="${prod.id}" data-delta="1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">+</button>
+            <button type="button" data-qty-id="${escapeHtml(prod.id)}" data-delta="1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">+</button>
           </div>
         </div>
       `;
@@ -446,6 +492,7 @@ function renderCart() {
   document.getElementById('cartSummary').innerHTML = `
     <div class="flex justify-between text-muted"><span>${t('grossOrderValue')}</span><span class="font-mono">${formatPaiseInr(summary.subtotalPaise)}</span></div>
     <div class="flex justify-between text-shield font-semibold"><span>${t('upiCashDiscount')}</span><span class="font-mono">−${formatPaiseInr(summary.discountPaise)}</span></div>
+    <div class="flex justify-between text-muted"><span>Delivery fee</span><span class="font-mono">${formatPaiseInr(summary.deliveryFeePaise)}</span></div>
     <div class="flex justify-between font-bold text-ink text-sm pt-1.5 border-t hairline"><span>${t('netPayable')}</span><span class="font-mono">${formatPaiseInr(summary.netPayablePaise)}</span></div>
   `;
 
@@ -518,7 +565,7 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
   if (!pendingIdempotencyKey) {
     pendingIdempotencyKey = (typeof crypto !== 'undefined' && crypto.randomUUID)
       ? crypto.randomUUID()
-      : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
   }
 
   try {
@@ -531,7 +578,7 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
           'Idempotency-Key': pendingIdempotencyKey,
         },
         body: JSON.stringify({
-          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'bnpl',
+          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'nbfc_bnpl',
           items: state.cart.map(c => ({ product_id: c.id, qty_cases: c.qty })),
         }),
       });
@@ -543,7 +590,7 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
       pendingIdempotencyKey = null;
       state.cart = [];
       renderCart();
-      setCheckoutFeedback(t('orderConfirmedMsg')(data.order_id || data.id || 'OK'), false);
+      setCheckoutFeedback(t('orderConfirmedMsg')(data.order?.id || data.order_id || data.id || 'OK'), false);
     } else {
       pendingIdempotencyKey = null;
       const demoId = `RA-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -572,7 +619,7 @@ function updateAuthUi() {
     loginBtn.textContent = label;
   } else {
     statusEl.textContent = 'Status: Signed out (OTP verification required for live order submission)';
-    loginBtn.textContent = 'Dealer Login';
+    loginBtn.textContent = 'Login / Sign up';
   }
 }
 
@@ -589,21 +636,32 @@ document.getElementById('sendOtpBtn').addEventListener('click', async () => {
     showToast('Enter a valid 10-digit Indian mobile number');
     return;
   }
-  if (API_BASE_URL) {
-    await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
+  if (!API_BASE_URL) {
+    showToast('Login service is not configured yet.');
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone }),
-    }).catch(() => {});
+      body: JSON.stringify({ phone: `+91${phone}` }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      showToast(data.error || 'Could not send OTP. Try again.');
+      return;
+    }
+    showToast('OTP sent. Check your SMS inbox.');
+  } catch (_err) {
+    showToast('Login service unavailable. Please try again.');
   }
-  showToast('OTP sent (use 123456 in pilot mode)');
 });
 
 document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
-  const phone = document.getElementById('dealerPhoneInput').value.trim();
+  const phoneInput = document.getElementById('dealerPhoneInput').value.trim();
+  const phone = phoneInput.startsWith('+') ? phoneInput : `+91${phoneInput}`;
   const otp = document.getElementById('dealerOtpInput').value.trim();
-  const requestedRole = document.querySelector('input[name="accountRole"]:checked')?.value || 'farmer';
-  if (!/^[0-9]{4,6}$/.test(otp)) {
+  if (!/^[0-9]{6}$/.test(otp)) {
     showToast('Enter the OTP code');
     return;
   }
@@ -612,7 +670,7 @@ document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
       const res = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, otp, requested_role: requestedRole }),
+        body: JSON.stringify({ phone, otp }),
       });
       const data = await res.json();
       if (res.ok && (data.access_token || data.token) && data.profile) {
@@ -645,7 +703,7 @@ function renderAntidoteBlock(antidoteText) {
   return `
     <div class="mt-4 pt-3 border-t hairline">
       <div class="font-mono text-[10px] uppercase tracking-widest text-amberx font-semibold">${t('antidoteHeading')}</div>
-      <p class="text-xs text-ink mt-1 leading-relaxed">${antidoteText || 'Treat symptomatically; consult registered physician with product label.'}</p>
+      <p class="text-xs text-ink mt-1 leading-relaxed">${escapeHtml(antidoteText || 'Treat symptomatically; consult registered physician with product label.')}</p>
     </div>
   `;
 }
@@ -671,7 +729,7 @@ async function renderQrResult(rawInput) {
       <div class="rounded-xl border border-rose-300 bg-rose-50 p-5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-xs font-bold text-rose-800">${t('qrFakeTitle')}</span>
-          <span class="font-mono text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900">${code}</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900">${escapeHtml(code)}</span>
         </div>
         <p class="text-xs text-rose-900 leading-relaxed">${t('qrFakeDesc')}</p>
         ${renderAntidoteBlock('If accidental exposure occurs, wash skin/eyes with clean water for 15 minutes and seek medical care immediately.')}
@@ -700,7 +758,7 @@ async function renderQrResult(rawInput) {
       <div class="rounded-xl border border-stone-300 bg-white p-5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-xs font-bold text-ink">${t('qrUnknownTitle')}</span>
-          <span class="font-mono text-xs px-2 py-0.5 rounded bg-stonewarm text-ink">${code}</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-stonewarm text-ink">${escapeHtml(code)}</span>
         </div>
         <p class="text-xs text-muted">${t('qrUnknownDesc')}</p>
       </div>
@@ -713,15 +771,15 @@ async function renderQrResult(rawInput) {
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b hairline">
         <div>
           <span class="inline-block px-2.5 py-0.5 rounded bg-emerald-100 text-shield font-mono text-[11px] font-bold">${t('qrValidTitle')}</span>
-          <h3 class="font-bold text-base text-ink mt-1.5">${record.product || code}</h3>
+          <h3 class="font-bold text-base text-ink mt-1.5">${escapeHtml(record.product || code)}</h3>
         </div>
-        <span class="font-mono text-xs text-muted">${code}</span>
+        <span class="font-mono text-xs text-muted">${escapeHtml(code)}</span>
       </div>
       <dl class="grid sm:grid-cols-2 gap-3 text-xs font-mono">
-        <div><dt class="text-muted">GTIN</dt><dd class="text-ink font-semibold mt-0.5">${record.gtin || '—'}</dd></div>
-        <div><dt class="text-muted">CIB&amp;RC Reg.</dt><dd class="text-ink font-semibold mt-0.5">${record.cir || '—'}</dd></div>
-        <div><dt class="text-muted">Mfg Date</dt><dd class="text-ink font-semibold mt-0.5">${record.mfg || '—'}</dd></div>
-        <div><dt class="text-muted">Expiry Date</dt><dd class="text-ink font-semibold mt-0.5">${record.exp || '—'}</dd></div>
+        <div><dt class="text-muted">GTIN</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.gtin || '—')}</dd></div>
+        <div><dt class="text-muted">CIB&amp;RC Reg.</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.cir || '—')}</dd></div>
+        <div><dt class="text-muted">Mfg Date</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.mfg || '—')}</dd></div>
+        <div><dt class="text-muted">Expiry Date</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.exp || '—')}</dd></div>
       </dl>
       ${renderAntidoteBlock(record.antidote)}
     </div>
@@ -776,7 +834,7 @@ function renderValidationErrors(errors) {
     return;
   }
   errBox.className = 'rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1';
-  errBox.innerHTML = errors.map(err => `<div>• ${err}</div>`).join('');
+  errBox.innerHTML = errors.map(err => `<div>• ${escapeHtml(err)}</div>`).join('');
 }
 
 function renderFormIxCard() {
@@ -804,14 +862,14 @@ function renderFormIxCard() {
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b hairline">
       <div>
         <div class="font-mono text-[10px] uppercase tracking-widest text-muted">Insecticides Rules, 1971 • Rule 10(4A)</div>
-        <h3 class="font-bold text-base text-ink mt-0.5">${preview.shop_name}</h3>
+        <h3 class="font-bold text-base text-ink mt-0.5">${escapeHtml(preview.shop_name)}</h3>
       </div>
       <span class="px-2.5 py-1 rounded ${badgeClass} font-mono text-[10px] font-bold">${badgeLabel}</span>
     </div>
     <dl class="grid sm:grid-cols-2 gap-3 text-xs font-mono">
-      <div><dt class="text-muted">District</dt><dd class="text-ink font-semibold mt-0.5">${preview.district}</dd></div>
-      <div><dt class="text-muted">Form VIII License</dt><dd class="text-ink font-semibold mt-0.5">${preview.form_viii_retail_no}</dd></div>
-      <div class="sm:col-span-2"><dt class="text-muted">GSTIN (HSN 3808)</dt><dd class="text-ink font-semibold mt-0.5">${preview.gstin}</dd></div>
+      <div><dt class="text-muted">District</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(preview.district)}</dd></div>
+      <div><dt class="text-muted">Form VIII License</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(preview.form_viii_retail_no)}</dd></div>
+      <div class="sm:col-span-2"><dt class="text-muted">GSTIN (HSN 3808)</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(preview.gstin)}</dd></div>
     </dl>
     <div class="p-3 rounded-lg bg-canvas border hairline text-[11px] text-muted leading-relaxed">${disclaimer}</div>
   `;
@@ -846,9 +904,21 @@ document.getElementById('printFormIxBtn').addEventListener('click', async () => 
         body: JSON.stringify(check.payload),
       });
       if (res.ok) {
-        state.lastFormIxPreview = { ...check.payload, endorsed: true };
+        const pdfBlob = await res.blob();
+        if (pdfBlob.type !== 'application/pdf') {
+          throw new Error('The server did not return a PDF document.');
+        }
+        const downloadUrl = URL.createObjectURL(pdfBlob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = `FormIX_${check.payload.form_viii_retail_no.replace(/\W+/g, '_')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(downloadUrl);
+        state.lastFormIxPreview = { ...check.payload, endorsed: false };
         renderFormIxCard();
-        showToast('Verified Form IX endorsement generated');
+        showToast('Form IX draft PDF downloaded — authority issuance required');
         return;
       }
     } catch (_err) {
@@ -911,6 +981,7 @@ function showRoleDashboard() {
   }
   root.classList.remove('hidden');
   const farmer = activeProfile.role === 'farmer';
+  if (farmer) loadDealerApplicationState();
   document.getElementById('farmerDashboard').classList.toggle('hidden', !farmer);
   document.getElementById('dealerDashboard').classList.toggle('hidden', farmer);
   document.getElementById('dashboardTitle').textContent = farmer ? 'Farmer Dashboard' : 'Dealer Dashboard';
@@ -955,4 +1026,88 @@ document.getElementById('farmerEnquiryForm')?.addEventListener('submit', async (
     if (response.ok) event.currentTarget.reset();
   } catch { document.getElementById('dashboardFeedback').textContent = 'API unavailable. Try again later.'; }
 });
-document.addEventListener('DOMContentLoaded', showRoleDashboard);
+async function loadDealerApplicationState() {
+  if (!authToken || activeProfile?.role !== 'farmer') return;
+  const feedback = document.getElementById('dealerApplicationFeedback');
+  const statusBox = document.getElementById('dealerApplicationStatus');
+  const form = document.getElementById('dealerApplicationForm');
+  const hubSelect = document.getElementById('dealerApplicationHub');
+  try {
+    const [hubResponse, applicationResponse] = await Promise.all([
+      fetch(`${API_BASE_URL}/api/hubs`),
+      fetch(`${API_BASE_URL}/api/dealer/applications/me`, { headers: { Authorization: `Bearer ${authToken}` } })
+    ]);
+    const hubData = await hubResponse.json();
+    if (hubResponse.ok && hubSelect) {
+      const current = hubSelect.value;
+      hubSelect.innerHTML = '<option value="">Select fulfillment hub</option>';
+      (hubData.hubs || []).forEach(hub => {
+        const option = document.createElement('option');
+        option.value = hub.id;
+        option.textContent = [hub.name, hub.district, hub.state].filter(Boolean).join(' — ');
+        hubSelect.appendChild(option);
+      });
+      if (current) hubSelect.value = current;
+      if (!(hubData.hubs || []).length) hubSelect.innerHTML = '<option value="">No active hubs available</option>';
+    }
+    if (applicationResponse.ok) {
+      const appData = await applicationResponse.json();
+      const application = appData.application;
+      if (application && statusBox) {
+        statusBox.classList.remove('hidden');
+        statusBox.textContent = `Latest application for ${application.shop_name}: ${application.status.toUpperCase()} (submitted ${new Date(application.created_at).toLocaleDateString()}).`;
+        if (application.status === 'pending' || application.status === 'approved') {
+          form?.classList.add('hidden');
+        }
+      } else if (statusBox) {
+        statusBox.classList.add('hidden');
+      }
+    }
+  } catch (_err) {
+    if (feedback) feedback.textContent = 'Could not load hub or application status. Please refresh and try again.';
+  }
+}
+
+document.getElementById('dealerApplicationForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const feedback = document.getElementById('dealerApplicationFeedback');
+  if (!authToken || activeProfile?.role !== 'farmer') {
+    feedback.textContent = 'Sign in with your phone OTP first to submit a dealer application.';
+    return;
+  }
+  const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
+  payload.gstin = String(payload.gstin || '').trim().toUpperCase();
+  payload.form_viii_retail_no = String(payload.form_viii_retail_no || '').trim().toUpperCase();
+  const gstinPattern = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+  const licensePattern = /^[A-Z0-9/\\-]{5,32}$/;
+  if (!gstinPattern.test(payload.gstin)) {
+    feedback.textContent = 'Enter a valid 15-character GSTIN.';
+    return;
+  }
+  if (!licensePattern.test(payload.form_viii_retail_no)) {
+    feedback.textContent = 'Enter a valid Form VIII licence number (5–32 letters, numbers, / or -).';
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/dealer/applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    feedback.textContent = response.ok
+      ? 'Application submitted for review. Dealer access will be enabled after approval and KYC verification.'
+      : (data.error || 'Could not submit dealer application.');
+    if (response.ok) {
+      event.currentTarget.reset();
+      await loadDealerApplicationState();
+    }
+  } catch (_err) {
+    feedback.textContent = 'API unavailable. Please try again later.';
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  showRoleDashboard();
+  loadPublicCatalog();
+});
