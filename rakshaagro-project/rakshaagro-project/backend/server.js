@@ -348,7 +348,8 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
     const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
     const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
-    page.drawText('FORM IX - PRINCIPAL CERTIFICATE (Rule 10(4A))', { x: 40, y: 375, size: 14, font: fontBold, color: rgb(0.08, 0.27, 0.18) });
+    page.drawText('FORM IX - DRAFT PREVIEW ONLY (Rule 10(4A))', { x: 40, y: 375, size: 14, font: fontBold, color: rgb(0.65, 0.12, 0.12) });
+    page.drawText('NOT AN OFFICIAL CERTIFICATE — NOT ISSUED BY A LICENSING AUTHORITY', { x: 40, y: 338, size: 9, font: fontBold, color: rgb(0.65, 0.12, 0.12) });
     page.drawText('The Insecticides Act, 1968 & The Insecticides Rules, 1971', { x: 40, y: 356, size: 10, font: fontReg, color: rgb(0.32, 0.38, 0.43) });
 
     const rows = [
@@ -357,7 +358,7 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
       ['Retail Form VIII License:', form_viii_retail_no],
       ['Buyer GSTIN (HSN 3808):', gstin],
       ['Authorized Portfolio:', 'CIB&RC Audited Synthetic & Bio-Pesticide SKUs'],
-      ['Issued By:', 'RakshaAgro Compliance Desk (Digital Endorsement)']
+      ['Document Status:', 'Draft preview only — authority issuance required']
     ];
 
     let y = 310;
@@ -380,8 +381,19 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
 app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => {
   try {
     const { payment_mode, items } = req.body;
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Non-empty items array required' });
+    if (!['upi_rtgs', 'nbfc_bnpl'].includes(payment_mode)) {
+      return res.status(400).json({ error: 'Select a supported payment mode.' });
+    }
+    if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
+      return res.status(400).json({ error: 'Provide between 1 and 50 order items.' });
+    }
+    const seenProductIds = new Set();
+    for (const item of items) {
+      if (!item || !isUuid(item.product_id) || seenProductIds.has(item.product_id) ||
+          !Number.isInteger(Number(item.qty_cases)) || Number(item.qty_cases) < 1 || Number(item.qty_cases) > 500) {
+        return res.status(400).json({ error: 'Each product must have a unique valid ID and a quantity between 1 and 500 cases.' });
+      }
+      seenProductIds.add(item.product_id);
     }
 
     const { data: dealer, error: dErr } = await supabase
@@ -418,7 +430,7 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
       lineItems.push({ product_id: prod.id, qty_cases: qty, unit_price_inr: prod.wholesale_price_inr });
     }
 
-    const mode = ['nbfc_bnpl', 'bnpl'].includes(payment_mode) ? 'nbfc_bnpl' : 'upi_rtgs';
+    const mode = payment_mode;
     const cashDiscount = mode === 'upi_rtgs' ? Math.round(gross * 0.02) : 0;
     const deliveryFee = gross >= 15000 ? 0 : 420;
     const netPayable = gross - cashDiscount + deliveryFee;
