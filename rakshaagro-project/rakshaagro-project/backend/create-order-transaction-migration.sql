@@ -38,25 +38,30 @@ begin
     raise exception using errcode = '22023', message = 'Invalid order items.';
   end if;
 
-  select * into v_order
-  from public.orders
-  where dealer_id = p_dealer_id and idempotency_key = p_idempotency_key
-  for update;
+  insert into public.orders (
+    dealer_id, hub_id, payment_mode, gross_amount_inr,
+    cash_discount_inr, delivery_fee_inr, net_payable_inr,
+    bio_bundle_compliant, status, idempotency_key
+  ) values (
+    p_dealer_id, p_hub_id, p_payment_mode, p_gross_amount_inr,
+    p_cash_discount_inr, p_delivery_fee_inr, p_net_payable_inr,
+    p_bio_bundle_compliant, 'pending', p_idempotency_key
+  )
+  on conflict (dealer_id, idempotency_key) where idempotency_key is not null
+  do nothing
+  returning * into v_order;
 
-  if found then
+  if not found then
+    -- A concurrent retry may have inserted the row while this request waited.
+    select * into v_order
+    from public.orders
+    where dealer_id = p_dealer_id and idempotency_key = p_idempotency_key
+    for update;
+    if not found then
+      raise exception using errcode = '40001', message = 'Could not resolve idempotent order.';
+    end if;
     v_existing := true;
   else
-    insert into public.orders (
-      dealer_id, hub_id, payment_mode, gross_amount_inr,
-      cash_discount_inr, delivery_fee_inr, net_payable_inr,
-      bio_bundle_compliant, status, idempotency_key
-    ) values (
-      p_dealer_id, p_hub_id, p_payment_mode, p_gross_amount_inr,
-      p_cash_discount_inr, p_delivery_fee_inr, p_net_payable_inr,
-      p_bio_bundle_compliant, 'pending', p_idempotency_key
-    )
-    returning * into v_order;
-
     for v_item in select value from jsonb_array_elements(p_items)
     loop
       insert into public.order_items (
