@@ -337,6 +337,9 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
     if (dealer.kyc_status !== 'verified') {
       return res.status(403).json({ error: 'Form IX is available only after dealer KYC is verified.' });
     }
+    const { data: hub, error: hubError } = await supabase.from('hubs')
+      .select('district, state').eq('id', dealer.hub_id).maybeSingle();
+    if (hubError || !hub) return res.status(500).json({ error: 'Dealer fulfillment territory could not be verified.' });
 
     const { shop_name, district, form_viii_retail_no, gstin } = req.body;
     if (shop_name !== dealer.shop_name || form_viii_retail_no !== dealer.form_viii_retail_no || gstin !== dealer.gstin) {
@@ -354,7 +357,7 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
 
     const rows = [
       ['Authorized Dealer:', shop_name],
-      ['Permitted Territory:', district || 'Karnal, Haryana'],
+      ['Permitted Territory:', [hub.district, hub.state].filter(Boolean).join(', ')],
       ['Retail Form VIII License:', form_viii_retail_no],
       ['Buyer GSTIN (HSN 3808):', gstin],
       ['Authorized Portfolio:', 'CIB&RC Audited Synthetic & Bio-Pesticide SKUs'],
