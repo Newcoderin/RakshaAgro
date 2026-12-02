@@ -531,7 +531,7 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
           'Idempotency-Key': pendingIdempotencyKey,
         },
         body: JSON.stringify({
-          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'bnpl',
+          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'nbfc_bnpl',
           items: state.cart.map(c => ({ product_id: c.id, qty_cases: c.qty })),
         }),
       });
@@ -857,9 +857,21 @@ document.getElementById('printFormIxBtn').addEventListener('click', async () => 
         body: JSON.stringify(check.payload),
       });
       if (res.ok) {
+        const pdfBlob = await res.blob();
+        if (pdfBlob.type !== 'application/pdf') {
+          throw new Error('The server did not return a PDF document.');
+        }
+        const downloadUrl = URL.createObjectURL(pdfBlob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = `FormIX_${check.payload.form_viii_retail_no.replace(/\\W+/g, '_')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(downloadUrl);
         state.lastFormIxPreview = { ...check.payload, endorsed: true };
         renderFormIxCard();
-        showToast('Verified Form IX endorsement generated');
+        showToast('Verified Form IX PDF downloaded');
         return;
       }
     } catch (_err) {
