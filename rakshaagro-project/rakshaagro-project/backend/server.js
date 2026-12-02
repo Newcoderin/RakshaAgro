@@ -91,12 +91,9 @@ app.post('/api/auth/send-otp', requireDb, async (req, res) => {
 
 app.post('/api/auth/verify-otp', requireDb, async (req, res) => {
   try {
-    const { phone, otp, token, requested_role } = req.body;
+    const { phone, otp, token } = req.body;
     const code = otp || token;
     if (!phone || !code) return res.status(400).json({ error: 'Phone and 6-digit OTP are required' });
-    if (requested_role && !['farmer', 'dealer'].includes(requested_role)) {
-      return res.status(400).json({ error: 'Role must be farmer or dealer.' });
-    }
     const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: 'sms' });
     if (error || !data?.session) return res.status(401).json({ error: error?.message || 'Invalid OTP' });
 
@@ -105,13 +102,12 @@ app.post('/api/auth/verify-otp', requireDb, async (req, res) => {
       .eq('id', data.user.id).maybeSingle();
     if (profileErr) return res.status(500).json({ error: 'Could not load account profile.' });
 
-    // Existing accounts keep their original role; role cannot be switched at login.
+    // Roles are provisioned by the trusted backend only. A client cannot self-select Dealer.
     let profile = existing;
     if (!profile) {
       const { data: dealer } = await supabase.from('dealers')
-        .select('id, shop_name, kyc_status, form_viii_retail_no, hub_id')
-        .eq('auth_user_id', data.user.id).maybeSingle();
-      const role = dealer ? 'dealer' : (requested_role || 'farmer');
+        .select('id').eq('auth_user_id', data.user.id).maybeSingle();
+      const role = dealer ? 'dealer' : 'farmer';
       const { data: created, error: createErr } = await supabase.from('profiles')
         .insert([{ id: data.user.id, phone: data.user.phone || phone, role }])
         .select('id, role, full_name, phone').single();
@@ -231,12 +227,89 @@ app.post('/api/kyc/register', requireAuth, requireRole('dealer'), async (req, re
   }
 });
 
-// 6. Instant Digital Form IX Principal Certificate PDF (Rule 10(4A))
-app.post('/api/kyc/form-ix', async (req, res) => {
+// Dealer applications are separate from farmer sign-up. Only an admin-approved application
+// receives a dealer profile and dealer row; KYC remains pending until separately verified.
+app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (req, res) => {
   try {
+    const { shop_name, owner_name, dealer_type, hub_id, form_viii_retail_no, gstin } = req.body;
+    if (!shop_name || !owner_name || !hub_id || !form_viii_retail_no || !gstin) {
+      return res.status(400).json({ error: 'Shop, owner, hub, Form VIII license and GSTIN are required.' });
+    }
+    if (!['retailer', 'fpo'].includes(dealer_type || 'retailer')) {
+      return res.status(400).json({ error: 'Dealer type must be retailer or fpo.' });
+    }
+    const { data: existing } = await supabase.from('dealer_applications')
+      .select('id, status').eq('auth_user_id', req.user.id)
+      .in('status', ['pending', 'approved']).maybeSingle();
+    if (existing) return res.status(409).json({ error: 'A dealer application is already pending or approved.', application: existing });
+
+    const { data, error } = await supabase.from('dealer_applications').insert([{
+      auth_user_id: req.user.id, phone: req.user.phone, shop_name, owner_name,
+      dealer_type: dealer_type || 'retailer', hub_id, form_viii_retail_no, gstin, status: 'pending'
+    }]).select('id, status, created_at').single();
+    if (error) return res.status(400).json({ error: error.message });
+    res.status(201).json({ application: data });
+  } catch (_err) {
+    res.status(500).json({ error: 'Could not submit dealer application.' });
+  }
+});
+
+app.post('/api/admin/dealer-applications/:applicationId/approve', async (req, res) => {
+  try {
+    const expected = process.env.DEALER_APPROVAL_SECRET;
+    if (!expected || req.get('x-admin-approval-key') !== expected) {
+      return res.status(401).json({ error: 'Admin authorization required.' });
+    }
+    const { data: application, error: appError } = await supabase.from('dealer_applications')
+      .select('*').eq('id', req.params.applicationId).eq('status', 'pending').maybeSingle();
+    if (appError || !application) return res.status(404).json({ error: 'Pending dealer application not found.' });
+
+    const { data: profile, error: profileError } = await supabase.from('profiles')
+      .select('id, role').eq('id', application.auth_user_id).single();
+    if (profileError || !profile || profile.role !== 'farmer') {
+      return res.status(409).json({ error: 'Applicant profile is not eligible for dealer approval.' });
+    }
+
+    const { data: dealer, error: dealerError } = await supabase.from('dealers').insert([{
+      auth_user_id: application.auth_user_id, phone: application.phone,
+      shop_name: application.shop_name, owner_name: application.owner_name,
+      dealer_type: application.dealer_type, hub_id: application.hub_id,
+      form_viii_retail_no: application.form_viii_retail_no, gstin: application.gstin,
+      kyc_status: 'pending'
+    }]).select('id, shop_name, kyc_status').single();
+    if (dealerError) return res.status(400).json({ error: dealerError.message });
+
+    const { error: roleError } = await supabase.from('profiles')
+      .update({ role: 'dealer' }).eq('id', application.auth_user_id);
+    if (roleError) {
+      await supabase.from('dealers').delete().eq('id', dealer.id);
+      return res.status(500).json({ error: 'Could not activate dealer role.' });
+    }
+    const { error: updateError } = await supabase.from('dealer_applications')
+      .update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', application.id);
+    if (updateError) return res.status(500).json({ error: 'Dealer activated but application status update failed; reconcile manually.' });
+    res.json({ approved: true, dealer });
+  } catch (_err) {
+    res.status(500).json({ error: 'Dealer approval failed.' });
+  }
+});
+
+// 6. Instant Digital Form IX Principal Certificate PDF (Rule 10(4A))
+app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res) => {
+  try {
+    const { data: dealer, error: dealerError } = await supabase
+      .from('dealers')
+      .select('shop_name, hub_id, form_viii_retail_no, gstin, kyc_status')
+      .eq('auth_user_id', req.user.id)
+      .maybeSingle();
+    if (dealerError || !dealer) return res.status(404).json({ error: 'Dealer registration not found.' });
+    if (dealer.kyc_status !== 'verified') {
+      return res.status(403).json({ error: 'Form IX is available only after dealer KYC is verified.' });
+    }
+
     const { shop_name, district, form_viii_retail_no, gstin } = req.body;
-    if (!shop_name || !form_viii_retail_no || !gstin) {
-      return res.status(400).json({ error: 'shop_name, form_viii_retail_no, and gstin are required' });
+    if (shop_name !== dealer.shop_name || form_viii_retail_no !== dealer.form_viii_retail_no || gstin !== dealer.gstin) {
+      return res.status(403).json({ error: 'Submitted details must match the verified dealer record.' });
     }
 
     const pdfDoc = await PDFDocument.create();
@@ -265,7 +338,7 @@ app.post('/api/kyc/form-ix', async (req, res) => {
 
     const pdfBytes = await pdfDoc.save();
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="FormIX_${form_viii_retail_no.replace(/\W+/g, '_')}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="FormIX_${form_viii_retail_no.replace(/\\W+/g, '_')}.pdf"`);
     res.send(Buffer.from(pdfBytes));
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate Form IX PDF' });
