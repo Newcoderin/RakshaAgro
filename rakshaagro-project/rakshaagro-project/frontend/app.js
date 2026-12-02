@@ -171,7 +171,7 @@ let state = {
   activeStakeholder: 'retailers',
   selectedCategory: 'All',
   searchQuery: '',
-  cart: [{ id: 'CLR-185', qty: 1 }, { id: 'NEM-150', qty: 1 }],
+  cart: [],
   paymentMode: 'upi',
   lastFormIxPreview: null,
 };
@@ -207,7 +207,8 @@ function computeCartSummary() {
   const discountPaise = state.paymentMode === 'upi'
     ? Math.round((subtotalPaise * UPI_RTGS_DISCOUNT_BPS) / 10000)
     : 0;
-  const netPayablePaise = subtotalPaise - discountPaise;
+  const deliveryFeePaise = subtotalPaise > 0 && subtotalPaise < FREE_DELIVERY_THRESHOLD_PAISE ? 42000 : 0;
+  const netPayablePaise = subtotalPaise - discountPaise + deliveryFeePaise;
   const remainingForFreeDeliveryPaise = Math.max(0, FREE_DELIVERY_THRESHOLD_PAISE - subtotalPaise);
   const qualifiesFreeDelivery = subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE;
   const deliveryPct = Math.min(100, Math.round((subtotalPaise / FREE_DELIVERY_THRESHOLD_PAISE) * 100));
@@ -216,6 +217,7 @@ function computeCartSummary() {
     totalCartons,
     subtotalPaise,
     discountPaise,
+    deliveryFeePaise,
     netPayablePaise,
     remainingForFreeDeliveryPaise,
     qualifiesFreeDelivery,
@@ -446,6 +448,7 @@ function renderCart() {
   document.getElementById('cartSummary').innerHTML = `
     <div class="flex justify-between text-muted"><span>${t('grossOrderValue')}</span><span class="font-mono">${formatPaiseInr(summary.subtotalPaise)}</span></div>
     <div class="flex justify-between text-shield font-semibold"><span>${t('upiCashDiscount')}</span><span class="font-mono">−${formatPaiseInr(summary.discountPaise)}</span></div>
+    <div class="flex justify-between text-muted"><span>Delivery fee</span><span class="font-mono">${formatPaiseInr(summary.deliveryFeePaise)}</span></div>
     <div class="flex justify-between font-bold text-ink text-sm pt-1.5 border-t hairline"><span>${t('netPayable')}</span><span class="font-mono">${formatPaiseInr(summary.netPayablePaise)}</span></div>
   `;
 
@@ -614,7 +617,7 @@ document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
   const phoneInput = document.getElementById('dealerPhoneInput').value.trim();
   const phone = phoneInput.startsWith('+') ? phoneInput : `+91${phoneInput}`;
   const otp = document.getElementById('dealerOtpInput').value.trim();
-  if (!/^[0-9]{4,6}$/.test(otp)) {
+  if (!/^[0-9]{6}$/.test(otp)) {
     showToast('Enter the OTP code');
     return;
   }
