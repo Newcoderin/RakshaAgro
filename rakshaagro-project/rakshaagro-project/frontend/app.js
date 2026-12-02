@@ -572,7 +572,7 @@ function updateAuthUi() {
     loginBtn.textContent = label;
   } else {
     statusEl.textContent = 'Status: Signed out (OTP verification required for live order submission)';
-    loginBtn.textContent = 'Dealer Login';
+    loginBtn.textContent = 'Login / Sign up';
   }
 }
 
@@ -589,20 +589,31 @@ document.getElementById('sendOtpBtn').addEventListener('click', async () => {
     showToast('Enter a valid 10-digit Indian mobile number');
     return;
   }
-  if (API_BASE_URL) {
-    await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
+  if (!API_BASE_URL) {
+    showToast('Login service is not configured yet.');
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone }),
-    }).catch(() => {});
+      body: JSON.stringify({ phone: `+91${phone}` }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      showToast(data.error || 'Could not send OTP. Try again.');
+      return;
+    }
+    showToast('OTP sent. Check your SMS inbox.');
+  } catch (_err) {
+    showToast('Login service unavailable. Please try again.');
   }
-  showToast('OTP sent (use 123456 in pilot mode)');
 });
 
 document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
-  const phone = document.getElementById('dealerPhoneInput').value.trim();
+  const phoneInput = document.getElementById('dealerPhoneInput').value.trim();
+  const phone = phoneInput.startsWith('+') ? phoneInput : `+91${phoneInput}`;
   const otp = document.getElementById('dealerOtpInput').value.trim();
-  const requestedRole = document.querySelector('input[name="accountRole"]:checked')?.value || 'farmer';
   if (!/^[0-9]{4,6}$/.test(otp)) {
     showToast('Enter the OTP code');
     return;
@@ -612,7 +623,7 @@ document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
       const res = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, otp, requested_role: requestedRole }),
+        body: JSON.stringify({ phone, otp }),
       });
       const data = await res.json();
       if (res.ok && (data.access_token || data.token) && data.profile) {
@@ -955,4 +966,40 @@ document.getElementById('farmerEnquiryForm')?.addEventListener('submit', async (
     if (response.ok) event.currentTarget.reset();
   } catch { document.getElementById('dashboardFeedback').textContent = 'API unavailable. Try again later.'; }
 });
+document.getElementById('dealerApplicationForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const feedback = document.getElementById('dealerApplicationFeedback');
+  if (!authToken || activeProfile?.role !== 'farmer') {
+    feedback.textContent = 'Sign in with your phone OTP first to submit a dealer application.';
+    return;
+  }
+  const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
+  payload.gstin = String(payload.gstin || '').trim().toUpperCase();
+  payload.form_viii_retail_no = String(payload.form_viii_retail_no || '').trim().toUpperCase();
+  const gstinPattern = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+  const licensePattern = /^[A-Z0-9/\\-]{5,32}$/;
+  if (!gstinPattern.test(payload.gstin)) {
+    feedback.textContent = 'Enter a valid 15-character GSTIN.';
+    return;
+  }
+  if (!licensePattern.test(payload.form_viii_retail_no)) {
+    feedback.textContent = 'Enter a valid Form VIII licence number (5–32 letters, numbers, / or -).';
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/dealer/applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    feedback.textContent = response.ok
+      ? 'Application submitted for review. Dealer access will be enabled after approval and KYC verification.'
+      : (data.error || 'Could not submit dealer application.');
+    if (response.ok) event.currentTarget.reset();
+  } catch (_err) {
+    feedback.textContent = 'API unavailable. Please try again later.';
+  }
+});
+
 document.addEventListener('DOMContentLoaded', showRoleDashboard);
