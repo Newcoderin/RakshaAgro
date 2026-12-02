@@ -32,7 +32,7 @@ const otpSendLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 3, standardHea
 const otpVerifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
 
 const cleanText = (value, maxLength = 120) =>
-  typeof value === 'string' ? value.trim().replace(/\\s+/g, ' ').slice(0, maxLength) : '';
+  typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, maxLength) : '';
 const isUuid = value =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const isValidGstin = value =>
