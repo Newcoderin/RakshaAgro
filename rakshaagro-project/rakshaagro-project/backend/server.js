@@ -254,7 +254,7 @@ app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (
   }
 });
 
-app.post('/api/admin/dealer-applications/:applicationId/approve', async (req, res) => {
+app.post('/api/admin/dealer-applications/:applicationId/approve', requireDb, async (req, res) => {
   try {
     const expected = process.env.DEALER_APPROVAL_SECRET;
     if (!expected || req.get('x-admin-approval-key') !== expected) {
@@ -338,7 +338,7 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
 
     const pdfBytes = await pdfDoc.save();
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="FormIX_${form_viii_retail_no.replace(/\\W+/g, '_')}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="FormIX_${form_viii_retail_no.replace(/\W+/g, '_')}.pdf"`);
     res.send(Buffer.from(pdfBytes));
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate Form IX PDF' });
