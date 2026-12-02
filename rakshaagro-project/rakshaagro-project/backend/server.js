@@ -131,6 +131,14 @@ app.post('/api/auth/verify-otp', requireDb, async (req, res) => {
   }
 });
 
+// Active fulfillment hubs are safe to expose for application routing.
+app.get('/api/hubs', requireDb, async (_req, res) => {
+  const { data, error } = await supabase.from('hubs')
+    .select('id, name, district, state').eq('is_active', true).order('name');
+  if (error) return res.status(500).json({ error: 'Could not load active hubs.' });
+  res.json({ hubs: data || [] });
+});
+
 // Farmer profile and crop enquiry endpoints (same Supabase project/auth).
 app.get('/api/farmer/me', requireAuth, requireRole('farmer'), async (req, res) => {
   const { data, error } = await supabase.from('farmers')
@@ -229,6 +237,14 @@ app.post('/api/kyc/register', requireAuth, requireRole('dealer'), async (req, re
 
 // Dealer applications are separate from farmer sign-up. Only an admin-approved application
 // receives a dealer profile and dealer row; KYC remains pending until separately verified.
+app.get('/api/dealer/applications/me', requireAuth, requireRole('farmer'), async (req, res) => {
+  const { data, error } = await supabase.from('dealer_applications')
+    .select('id, shop_name, status, created_at, reviewed_at')
+    .eq('auth_user_id', req.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) return res.status(500).json({ error: 'Could not load application status.' });
+  res.json({ application: data || null });
+});
+
 app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (req, res) => {
   try {
     const { shop_name, owner_name, dealer_type, hub_id, form_viii_retail_no, gstin } = req.body;
