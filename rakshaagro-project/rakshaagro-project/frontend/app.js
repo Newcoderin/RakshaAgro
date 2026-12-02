@@ -1039,7 +1039,10 @@ document.getElementById('dealerApplicationForm')?.addEventListener('submit', asy
     feedback.textContent = response.ok
       ? 'Application submitted for review. Dealer access will be enabled after approval and KYC verification.'
       : (data.error || 'Could not submit dealer application.');
-    if (response.ok) event.currentTarget.reset();
+    if (response.ok) {
+      event.currentTarget.reset();
+      await loadDealerApplicationState();
+    }
   } catch (_err) {
     feedback.textContent = 'API unavailable. Please try again later.';
   }
