@@ -897,9 +897,9 @@ document.getElementById('printFormIxBtn').addEventListener('click', async () => 
         link.click();
         link.remove();
         URL.revokeObjectURL(downloadUrl);
-        state.lastFormIxPreview = { ...check.payload, endorsed: true };
+        state.lastFormIxPreview = { ...check.payload, endorsed: false };
         renderFormIxCard();
-        showToast('Verified Form IX PDF downloaded');
+        showToast('Form IX draft PDF downloaded — authority issuance required');
         return;
       }
     } catch (_err) {
