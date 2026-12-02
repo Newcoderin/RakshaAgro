@@ -28,6 +28,14 @@ const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$
 const LICENSE_PATTERN = /^[A-Z0-9\/\-]{5,32}$/;
 const BATCH_CODE_PATTERN = /^[A-Z0-9\-]{3,40}$/;
 
+
+// Escape untrusted text before interpolating it into HTML templates.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
 const I18N = {
   en: {
     langToggledToast: 'Language set to English',
