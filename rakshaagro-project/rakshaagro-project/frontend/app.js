@@ -261,13 +261,24 @@ function computeCartSummary() {
   };
 }
 
-// Mobile Menu
-document.getElementById('mobileMenuBtn').addEventListener('click', () => {
-  document.getElementById('mobileMenu').classList.toggle('hidden');
+// Accessible mobile navigation
+const mobileMenuButton = document.getElementById('mobileMenuBtn');
+const mobileMenu = document.getElementById('mobileMenu');
+function setMobileMenu(open) {
+  mobileMenu.classList.toggle('hidden', !open);
+  mobileMenuButton.setAttribute('aria-expanded', String(open));
+}
+mobileMenuButton.addEventListener('click', () => {
+  setMobileMenu(mobileMenu.classList.contains('hidden'));
 });
-document.querySelectorAll('.mob-link').forEach(a => {
-  a.addEventListener('click', () => document.getElementById('mobileMenu').classList.add('hidden'));
+document.querySelectorAll('.mob-link').forEach(link => {
+  link.addEventListener('click', () => setMobileMenu(false));
 });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') setMobileMenu(false);
+});
+const footerYear = document.getElementById('footerYear');
+if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
 // Language Toggle
 function applyLanguage() {
