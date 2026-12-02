@@ -145,7 +145,7 @@ const FALLBACK_DATA = {
     },
     formulators: {
       title: 'Crop-protection manufacturers',
-      badge: 'Direct distribution • Batch records'],
+      badge: 'Direct distribution • Batch records',
       pain: 'Manufacturers need clear product presentation, structured dealer access and better visibility of wholesale enquiries.',
       solution: 'Present product information to the dealer network and coordinate onboarding and wholesale orders through the platform.',
       stats: ['Product listing information', 'Dealer onboarding workflow', 'Wholesale order coordination']
