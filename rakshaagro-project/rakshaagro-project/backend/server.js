@@ -247,8 +247,8 @@ app.post('/api/kyc/register', requireAuth, requireRole('dealer'), async (req, re
 });
 app.post('/api/dealer/applications', requireAuth, requireRole('farmer'), async (req, res) => {
   try {
-    const rawShopName = typeof req.body.shop_name === 'string' ? req.body.shop_name.trim().replace(/\\s+/g, ' ') : '';
-    const rawOwnerName = typeof req.body.owner_name === 'string' ? req.body.owner_name.trim().replace(/\\s+/g, ' ') : '';
+    const rawShopName = typeof req.body.shop_name === 'string' ? req.body.shop_name.trim().replace(/\s+/g, ' ') : '';
+    const rawOwnerName = typeof req.body.owner_name === 'string' ? req.body.owner_name.trim().replace(/\s+/g, ' ') : '';
     const shop_name = cleanText(rawShopName);
     const owner_name = cleanText(rawOwnerName);
     const dealer_type = req.body.dealer_type || 'retailer';
