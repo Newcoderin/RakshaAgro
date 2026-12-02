@@ -44,7 +44,7 @@ const I18N = {
     heroPrimaryCta: 'Explore Wholesale Rates',
     heroSecondaryCta: 'Check Batch Record',
     addedCartonToast: 'Added carton to Order Sheet',
-    freeDeliveryUnlocked: '✓ Free 48h delivery unlocked (₹15,000+)',
+    freeDeliveryUnlocked: '✓ Delivery offer applied at checkout',
     addMoreForFreeDelivery: (amt) => `Add ${amt} more for free delivery`,
     orderSheetEmpty: 'Order sheet is empty. Add cartons from the rate card.',
     grossOrderValue: 'Gross Order Value',
@@ -61,7 +61,7 @@ const I18N = {
     qrFakeDesc: 'This demonstration code has no matching record in the registry. An unmatched code alone does not establish that a product is counterfeit.',
     qrUnknownTitle: 'BATCH NOT FOUND IN REGISTRY',
     qrUnknownDesc: 'No matching batch record was found. Check the code and consult the supplier or relevant authority if you need confirmation.',
-    qrValidTitle: 'MATCHING BATCH RECORD FOUND',
+    qrValidTitle: 'BATCH RECORD MATCH FOUND',
     antidoteHeading: 'First Aid & Antidote Guidance',
     draftBadge: 'DRAFT / UNVERIFIED PREVIEW',
     endorsedBadge: 'ISSUER REVIEW REQUIRED',
@@ -78,7 +78,7 @@ const I18N = {
     heroPrimaryCta: 'होलसेल रेट देखें',
     heroSecondaryCta: 'बैच रिकॉर्ड देखें',
     addedCartonToast: 'कार्टन ऑर्डर शीट में जोड़ा गया',
-    freeDeliveryUnlocked: '✓ ₹15,000+ पर निःशुल्क 48 घंटे डिलीवरी लागू',
+    freeDeliveryUnlocked: '✓ चेकआउट पर डिलीवरी ऑफर लागू',
     addMoreForFreeDelivery: (amt) => `निःशुल्क डिलीवरी के लिए ${amt} और जोड़ें`,
     orderSheetEmpty: 'ऑर्डर शीट खाली है। रेट कार्ड से कार्टन जोड़ें।',
     grossOrderValue: 'कुल ऑर्डर मूल्य',
@@ -95,7 +95,7 @@ const I18N = {
     qrFakeDesc: 'इस डेमो कोड का रजिस्ट्री में कोई मिलान रिकॉर्ड नहीं है। केवल रिकॉर्ड न मिलने से उत्पाद नकली साबित नहीं होता।',
     qrUnknownTitle: 'रजिस्ट्री में बैच नहीं मिला',
     qrUnknownDesc: 'इस कोड से कोई बैच रिकॉर्ड नहीं मिला। कोड जांचें और पुष्टि के लिए सप्लायर या संबंधित प्राधिकारी से संपर्क करें।',
-    qrValidTitle: 'मिलता-जुलता बैच रिकॉर्ड मिला',
+    qrValidTitle: 'बैच रिकॉर्ड का मिलान मिला',
     antidoteHeading: 'प्राथमिक उपचार और एंटीडोट निर्देश',
     draftBadge: 'ड्राफ्ट / असत्यापित पूर्वावलोकन',
     endorsedBadge: 'जारीकर्ता की समीक्षा आवश्यक',
@@ -144,10 +144,10 @@ const FALLBACK_DATA = {
       stats: ['Bulk procurement planning', 'Available product documentation', 'Order status visibility']
     },
     formulators: {
-      title: 'CIB&RC-Registered Formulators',
+      title: 'Crop-protection manufacturers',
       badge: 'Direct distribution • Batch records'],
-      pain: 'Channel leakage, counterfeit lookalikes damaging brand equity, and slow collection cycles.',
-      solution: 'A channel for product discovery, dealer onboarding and wholesale order coordination.',
+      pain: 'Manufacturers need clear product presentation, structured dealer access and better visibility of wholesale enquiries.',
+      solution: 'Present product information to the dealer network and coordinate onboarding and wholesale orders through the platform.',
       stats: ['Product listing information', 'Dealer onboarding workflow', 'Wholesale order coordination']
     }
   },
@@ -932,40 +932,9 @@ document.getElementById('printFormIxBtn').addEventListener('click', async () => 
 });
 
 // Margin Chart
-function initMarginChart() {
-  const ctx = document.getElementById('marginChart');
-  if (!ctx || typeof Chart === 'undefined') return;
-  new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: ['Insecticides', 'Fungicides', 'Herbicides', 'Bio-Pesticides & PGRs'],
-      datasets: [
-        {
-          label: 'Min Wholesale Margin (%)',
-          data: [8, 12, 10, 22],
-          backgroundColor: '#52606D',
-          borderRadius: 6,
-        },
-        {
-          label: 'Max Wholesale Margin (%)',
-          data: [14, 18, 16, 35],
-          backgroundColor: '#14452F',
-          borderRadius: 6,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      scales: {
-        y: { beginAtZero: true, max: 40 },
-      },
-    },
-  });
-}
-
 // Initial Render
 applyLanguage();
-initMarginChart();
+
 
 
 // Role-based dashboard rendering and farmer self-service forms.
