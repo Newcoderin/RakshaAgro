@@ -8,7 +8,7 @@ create unique index if not exists dealer_applications_one_active_per_user
 create or replace function public.approve_dealer_application(p_application_id uuid)
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
