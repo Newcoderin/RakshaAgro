@@ -85,15 +85,15 @@
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
         <button id="openCartBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg border hairline bg-white hover:bg-stonewarm text-xs font-semibold text-ink transition cursor-pointer whitespace-nowrap">
           <span data-i18n="orderSheetBtn">Order Sheet</span>
-          <span id="cartCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded bg-shield text-white font-mono text-[11px]">2</span>
+          <span id="cartCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded bg-shield text-white font-mono text-[11px]">0</span>
         </button>
         <button id="openAuthModalBtn" type="button" class="inline-flex items-center px-2.5 sm:px-3.5 py-2 rounded-lg border hairline bg-white hover:bg-stonewarm text-ink text-xs font-semibold transition cursor-pointer whitespace-nowrap">
           Login / Sign up
         </button>
         <a href="#onboarding" data-i18n="getFormIxCta" class="hidden sm:inline-flex items-center px-3 sm:px-4 py-2 rounded-lg bg-shield hover:bg-shield-deep text-white text-xs font-semibold transition whitespace-nowrap">
-          Get Form IX
+          Dealer onboarding
         </a>
-        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-lg border hairline bg-white text-ink shrink-0" aria-label="Toggle Menu">
+        <button id="mobileMenuBtn" type="button" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden p-2 rounded-lg border hairline bg-white text-ink shrink-0" aria-label="Toggle Menu">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
       </div>
@@ -103,7 +103,7 @@
       <a href="#platform" data-i18n="navPlatform" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Platform &amp; Stakeholders</a>
       <a href="#catalog" data-i18n="navCatalog" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Wholesale Rate Ledger</a>
       <a href="#qr-verify" data-i18n="navQr" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Zero-Nakli QR Inspector</a>
-      <a href="#onboarding" data-i18n="navFormIx" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Instant Form IX Desk</a>
+      <a href="#onboarding" data-i18n="navFormIx" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Document support</a>
       <a href="#economics" data-i18n="navEconomics" class="mob-link block py-2 px-2 rounded hover:bg-stonewarm">Unit Economics</a>
     </div>
   </header>
@@ -284,7 +284,7 @@
       </div>
     </section>
 
-    <!-- Instant Form IX Desk -->
+    <!-- Document support -->
     <section id="onboarding" class="py-14 sm:py-20 border-b hairline">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10 items-start">
         <div class="lg:col-span-6 space-y-4">
@@ -436,13 +436,30 @@
     </div>
     <div id="dealerDashboard" class="hidden grid md:grid-cols-3 gap-4">
       <article class="rounded-2xl bg-white border hairline p-5 md:col-span-2"><h2 class="font-semibold">Wholesale procurement</h2><p class="text-sm text-muted mt-2">Access wholesale catalogue, carton pricing and order sheet.</p><a href="#catalog" class="inline-block mt-4 text-sm text-shield font-semibold">Open wholesale catalogue →</a></article>
-      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Dealer KYC</h2><p class="text-sm text-muted mt-2">Complete shop, GSTIN and Form VIII details for verification.</p><a href="#onboarding" class="inline-block mt-4 text-sm text-shield font-semibold">Manage KYC / Form IX →</a></article>
+      <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Dealer KYC</h2><p class="text-sm text-muted mt-2">Complete shop, GSTIN and Form VIII details for verification.</p><a href="#onboarding" class="inline-block mt-4 text-sm text-shield font-semibold">Manage dealer documents →</a></article>
       <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Order sheet</h2><p class="text-sm text-muted mt-2">Review cartons and submit wholesale orders after KYC approval.</p><button id="dealerOpenCart" class="mt-4 text-sm text-shield font-semibold">Open order sheet →</button></article>
       <article class="rounded-2xl bg-white border hairline p-5"><h2 class="font-semibold">Batch verification</h2><p class="text-sm text-muted mt-2">Check batch authenticity before stocking and billing.</p><a href="#qr-verify" class="inline-block mt-4 text-sm text-shield font-semibold">Verify batch →</a></article>
     </div>
     <p id="dashboardFeedback" class="text-sm mt-4" role="status"></p>
   </section>
-\n  <!-- Sticky Bottom Bar (Mobile / Tablet) -->
+\n
+  <footer class="bg-ink text-white no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div class="space-y-3">
+        <div class="flex items-center gap-3">
+          <img src="assets/logo.webp" alt="" class="h-10 w-10 rounded-lg bg-white object-contain p-1" />
+          <div><div class="font-bold text-lg">RakshaAgro</div><div class="text-[10px] uppercase tracking-widest text-stone-400">Asli Suraksha. Pakka Vyapar.</div></div>
+        </div>
+        <p class="text-sm text-stone-300 leading-relaxed">A procurement workspace for agro-dealers and farmer producer organisations.</p>
+      </div>
+      <div><h2 class="text-sm font-semibold mb-3">Explore</h2><ul class="space-y-2 text-sm text-stone-300"><li><a class="hover:text-white" href="#platform">Platform</a></li><li><a class="hover:text-white" href="#catalog">Product catalogue</a></li><li><a class="hover:text-white" href="#qr-verify">Batch lookup</a></li></ul></div>
+      <div><h2 class="text-sm font-semibold mb-3">Dealer services</h2><ul class="space-y-2 text-sm text-stone-300"><li><a class="hover:text-white" href="#onboarding">Document preparation</a></li><li><a class="hover:text-white" href="#roleDashboard">Dealer account</a></li><li><a class="hover:text-white" href="#economics">Commercial overview</a></li></ul></div>
+      <div><h2 class="text-sm font-semibold mb-3">Important information</h2><p class="text-xs text-stone-300 leading-relaxed">Platform information and document-preparation tools do not replace independent regulatory checks or official approval. Product availability, prices and delivery estimates require confirmation.</p></div>
+    </div>
+    <div class="border-t border-white/10"><div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-stone-400 flex flex-wrap justify-between gap-2"><span>© <span id="footerYear">2026</span> RakshaAgro</span><span>Built for responsible crop-protection procurement.</span></div></div>
+  </footer>
+
+  <!-- Sticky Bottom Bar (Mobile / Tablet) -->
   <div id="mobileOrderBar" class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur border-t hairline px-4 py-3 flex items-center justify-between gap-3 no-print">
     <div id="mobOrderMeta" class="text-xs font-mono text-ink truncate"></div>
     <button id="mobOpenCartBtn" type="button" class="px-4 py-2 rounded-lg bg-shield text-white text-xs font-semibold shrink-0 cursor-pointer">
@@ -460,11 +477,11 @@
       <p id="authSessionStatus" class="text-xs text-muted">Status: Signed out</p>
       <p class="text-xs text-muted">One phone OTP login for every account. Your approved account type opens automatically after sign-in.</p>
       <div class="space-y-3">
-        <input id="dealerPhoneInput" type="tel" placeholder="10-digit mobile (e.g. 9812000001)" class="w-full px-3.5 py-2 rounded-lg border hairline text-sm font-mono" />
+        <input id="dealerPhoneInput" type="tel" inputmode="numeric" autocomplete="tel" aria-label="Mobile number" placeholder="Enter mobile number" class="w-full px-3.5 py-2 rounded-lg border hairline text-sm font-mono" />
         <button id="sendOtpBtn" type="button" class="w-full py-2 rounded-lg border hairline bg-stonewarm hover:bg-stone-200 text-xs font-semibold text-ink cursor-pointer">
           Send OTP
         </button>
-        <input id="dealerOtpInput" type="text" maxlength="6" placeholder="Enter 6-digit OTP (demo: 123456)" class="w-full px-3.5 py-2 rounded-lg border hairline text-sm font-mono" />
+        <input id="dealerOtpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="One-time password" placeholder="Enter the 6-digit OTP sent to your phone" class="w-full px-3.5 py-2 rounded-lg border hairline text-sm font-mono" />
         <button id="verifyOtpBtn" type="button" class="w-full py-2.5 rounded-lg bg-shield hover:bg-shield-deep text-white text-xs font-semibold cursor-pointer">
           Verify &amp; Sign In
         </button>
