@@ -276,35 +276,23 @@ app.post('/api/admin/dealer-applications/:applicationId/approve', requireDb, asy
     if (!expected || req.get('x-admin-approval-key') !== expected) {
       return res.status(401).json({ error: 'Admin authorization required.' });
     }
-    const { data: application, error: appError } = await supabase.from('dealer_applications')
-      .select('*').eq('id', req.params.applicationId).eq('status', 'pending').maybeSingle();
-    if (appError || !application) return res.status(404).json({ error: 'Pending dealer application not found.' });
-
-    const { data: profile, error: profileError } = await supabase.from('profiles')
-      .select('id, role').eq('id', application.auth_user_id).single();
-    if (profileError || !profile || profile.role !== 'farmer') {
-      return res.status(409).json({ error: 'Applicant profile is not eligible for dealer approval.' });
+    const applicationId = req.params.applicationId;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
+      return res.status(400).json({ error: 'A valid application ID is required.' });
     }
 
-    const { data: dealer, error: dealerError } = await supabase.from('dealers').insert([{
-      auth_user_id: application.auth_user_id, phone: application.phone,
-      shop_name: application.shop_name, owner_name: application.owner_name,
-      dealer_type: application.dealer_type, hub_id: application.hub_id,
-      form_viii_retail_no: application.form_viii_retail_no, gstin: application.gstin,
-      kyc_status: 'pending'
-    }]).select('id, shop_name, kyc_status').single();
-    if (dealerError) return res.status(400).json({ error: dealerError.message });
-
-    const { error: roleError } = await supabase.from('profiles')
-      .update({ role: 'dealer' }).eq('id', application.auth_user_id);
-    if (roleError) {
-      await supabase.from('dealers').delete().eq('id', dealer.id);
-      return res.status(500).json({ error: 'Could not activate dealer role.' });
+    // The database function performs the application lock, dealer insert, role
+    // transition and status update in one transaction. Deploy its migration first.
+    const { data, error } = await supabase.rpc('approve_dealer_application', {
+      p_application_id: applicationId
+    });
+    if (error) {
+      if (error.code === 'P0002') return res.status(404).json({ error: 'Pending dealer application not found.' });
+      if (error.code === 'P0001') return res.status(409).json({ error: error.message });
+      if (error.code === '42883') return res.status(503).json({ error: 'Dealer approval transaction is not installed. Apply the backend migration first.' });
+      return res.status(500).json({ error: 'Dealer approval could not be completed.' });
     }
-    const { error: updateError } = await supabase.from('dealer_applications')
-      .update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', application.id);
-    if (updateError) return res.status(500).json({ error: 'Dealer activated but application status update failed; reconcile manually.' });
-    res.json({ approved: true, dealer });
+    res.json({ approved: true, dealer: data });
   } catch (_err) {
     res.status(500).json({ error: 'Dealer approval failed.' });
   }
