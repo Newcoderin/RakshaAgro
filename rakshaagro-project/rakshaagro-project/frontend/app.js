@@ -922,6 +922,7 @@ function showRoleDashboard() {
   }
   root.classList.remove('hidden');
   const farmer = activeProfile.role === 'farmer';
+  if (farmer) loadDealerApplicationState();
   document.getElementById('farmerDashboard').classList.toggle('hidden', !farmer);
   document.getElementById('dealerDashboard').classList.toggle('hidden', farmer);
   document.getElementById('dashboardTitle').textContent = farmer ? 'Farmer Dashboard' : 'Dealer Dashboard';
@@ -966,6 +967,48 @@ document.getElementById('farmerEnquiryForm')?.addEventListener('submit', async (
     if (response.ok) event.currentTarget.reset();
   } catch { document.getElementById('dashboardFeedback').textContent = 'API unavailable. Try again later.'; }
 });
+async function loadDealerApplicationState() {
+  if (!authToken || activeProfile?.role !== 'farmer') return;
+  const feedback = document.getElementById('dealerApplicationFeedback');
+  const statusBox = document.getElementById('dealerApplicationStatus');
+  const form = document.getElementById('dealerApplicationForm');
+  const hubSelect = document.getElementById('dealerApplicationHub');
+  try {
+    const [hubResponse, applicationResponse] = await Promise.all([
+      fetch(`${API_BASE_URL}/api/hubs`),
+      fetch(`${API_BASE_URL}/api/dealer/applications/me`, { headers: { Authorization: `Bearer ${authToken}` } })
+    ]);
+    const hubData = await hubResponse.json();
+    if (hubResponse.ok && hubSelect) {
+      const current = hubSelect.value;
+      hubSelect.innerHTML = '<option value="">Select fulfillment hub</option>';
+      (hubData.hubs || []).forEach(hub => {
+        const option = document.createElement('option');
+        option.value = hub.id;
+        option.textContent = [hub.name, hub.district, hub.state].filter(Boolean).join(' — ');
+        hubSelect.appendChild(option);
+      });
+      if (current) hubSelect.value = current;
+      if (!(hubData.hubs || []).length) hubSelect.innerHTML = '<option value="">No active hubs available</option>';
+    }
+    if (applicationResponse.ok) {
+      const appData = await applicationResponse.json();
+      const application = appData.application;
+      if (application && statusBox) {
+        statusBox.classList.remove('hidden');
+        statusBox.textContent = `Latest application for ${application.shop_name}: ${application.status.toUpperCase()} (submitted ${new Date(application.created_at).toLocaleDateString()}).`;
+        if (application.status === 'pending' || application.status === 'approved') {
+          form?.classList.add('hidden');
+        }
+      } else if (statusBox) {
+        statusBox.classList.add('hidden');
+      }
+    }
+  } catch (_err) {
+    if (feedback) feedback.textContent = 'Could not load hub or application status. Please refresh and try again.';
+  }
+}
+
 document.getElementById('dealerApplicationForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const feedback = document.getElementById('dealerApplicationFeedback');
