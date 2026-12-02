@@ -1,6 +1,6 @@
 // Backend API configuration: set to 'http://localhost:4000' or your deployed API URL.
 // Leave empty ('') for static GitHub Pages mode with data/catalog.json fallback.
-const API_BASE_URL = 'https://raksha-agro.vercel.app';
+const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:4000' : (window.location.hostname.endsWith('.vercel.app') ? window.location.origin : '');
 let authToken = null;
 let activeDealer = null;
 let activeProfile = null;
