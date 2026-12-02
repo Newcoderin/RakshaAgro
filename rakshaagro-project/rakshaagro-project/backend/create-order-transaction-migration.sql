@@ -53,7 +53,7 @@ begin
     ) values (
       p_dealer_id, p_hub_id, p_payment_mode, p_gross_amount_inr,
       p_cash_discount_inr, p_delivery_fee_inr, p_net_payable_inr,
-      p_bio_bundle_compliant, 'pending_payment', p_idempotency_key
+      p_bio_bundle_compliant, 'pending', p_idempotency_key
     )
     returning * into v_order;
 
@@ -63,7 +63,7 @@ begin
         order_id, product_id, qty_cases, unit_price_inr
       ) values (
         v_order.id,
-        (v_item->>'product_id')::uuid,
+        (v_item->>'product_id'),
         (v_item->>'qty_cases')::integer,
         (v_item->>'unit_price_inr')::numeric
       );
