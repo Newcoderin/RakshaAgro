@@ -389,7 +389,7 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
     }
     const seenProductIds = new Set();
     for (const item of items) {
-      if (!item || !isUuid(item.product_id) || seenProductIds.has(item.product_id) ||
+      if (!item || typeof item.product_id !== 'string' || !/^[A-Z0-9-]{2,32}$/i.test(item.product_id) || seenProductIds.has(item.product_id) ||
           !Number.isInteger(Number(item.qty_cases)) || Number(item.qty_cases) < 1 || Number(item.qty_cases) > 500) {
         return res.status(400).json({ error: 'Each product must have a unique valid ID and a quantity between 1 and 500 cases.' });
       }
