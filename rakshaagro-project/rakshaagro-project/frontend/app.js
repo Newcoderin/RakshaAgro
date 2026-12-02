@@ -305,16 +305,16 @@ function renderStakeholder() {
   });
   document.getElementById('stakeholderCard').innerHTML = `
     <div class="lg:col-span-7 space-y-5">
-      <div class="font-mono text-[11px] uppercase tracking-widest text-amberx font-semibold">${data.badge}</div>
-      <h3 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">${data.title}</h3>
+      <div class="font-mono text-[11px] uppercase tracking-widest text-amberx font-semibold">${escapeHtml(data.badge)}</div>
+      <h3 class="font-serif text-2xl sm:text-3xl font-semibold text-ink">${escapeHtml(data.title)}</h3>
       <div class="grid sm:grid-cols-2 gap-5 pt-2">
         <div class="border-l-2 border-rose-400 pl-4">
           <div class="font-mono text-[10px] uppercase tracking-wider text-rose-700 font-semibold mb-1">Industry Pain Point</div>
-          <p class="text-sm text-muted leading-relaxed">${data.pain}</p>
+          <p class="text-sm text-muted leading-relaxed">${escapeHtml(data.pain)}</p>
         </div>
         <div class="border-l-2 border-shield pl-4">
           <div class="font-mono text-[10px] uppercase tracking-wider text-shield font-semibold mb-1">RakshaAgro Advantage</div>
-          <p class="text-sm text-ink leading-relaxed">${data.solution}</p>
+          <p class="text-sm text-ink leading-relaxed">${escapeHtml(data.solution)}</p>
         </div>
       </div>
     </div>
@@ -322,7 +322,7 @@ function renderStakeholder() {
       <div class="font-mono text-[10px] uppercase tracking-widest text-muted pb-2 border-b hairline">Verified Commercial Outcomes</div>
       ${data.stats.map((s, idx) => `
         <div class="flex items-center justify-between py-2 border-b hairline last:border-b-0 text-sm">
-          <span class="font-semibold text-ink">${s}</span>
+          <span class="font-semibold text-ink">${escapeHtml(s)}</span>
           <span class="font-mono text-xs text-shield">0${idx + 1}</span>
         </div>
       `).join('')}
@@ -367,14 +367,14 @@ function renderCatalog() {
       <div class="bg-white rounded-xl border hairline p-5 flex flex-col justify-between hover:border-shield/50 transition">
         <div>
           <div class="flex items-start justify-between gap-2 mb-3">
-            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${item.category.includes('Bio') ? 'text-shield font-semibold' : 'text-muted'}">${packIcon}${item.category}</span>
-            <span class="px-2 py-0.5 rounded bg-amber-50 text-amberx font-mono text-[10px] font-semibold text-right">${marginText}</span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${item.category.includes('Bio') ? 'text-shield font-semibold' : 'text-muted'}">${packIcon}${escapeHtml(item.category)}</span>
+            <span class="px-2 py-0.5 rounded bg-amber-50 text-amberx font-mono text-[10px] font-semibold text-right">${escapeHtml(marginText)}</span>
           </div>
-          <h3 class="font-bold text-ink text-[15px] leading-snug">${item.name}</h3>
-          <p class="text-xs text-muted mt-1">${item.pest}</p>
+          <h3 class="font-bold text-ink text-[15px] leading-snug">${escapeHtml(item.name)}</h3>
+          <p class="text-xs text-muted mt-1">${escapeHtml(item.pest)}</p>
           <div class="mt-3 pt-2.5 border-t hairline flex items-center justify-between text-[11px] font-mono text-muted">
-            <span>${item.pack}</span>
-            <span>${item.cir}</span>
+            <span>${escapeHtml(item.pack)}</span>
+            <span>${escapeHtml(item.cir)}</span>
           </div>
         </div>
         <div class="mt-4 pt-3 border-t hairline flex items-center justify-between gap-3">
@@ -382,7 +382,7 @@ function renderCatalog() {
             <div class="text-[10px] font-mono uppercase text-muted">Case Rate</div>
             <div class="font-mono text-lg font-bold text-ink tabular-nums">${formatPaiseInr(toPaise(item.price))}</div>
           </div>
-          <button type="button" data-add-id="${item.id}" class="add-to-cart-btn px-3.5 py-2 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
+          <button type="button" data-add-id="${escapeHtml(item.id)}" class="add-to-cart-btn px-3.5 py-2 rounded-lg bg-ink hover:bg-shield text-white text-xs font-semibold transition cursor-pointer">
             + Add Carton
           </button>
         </div>
@@ -445,13 +445,13 @@ function renderCart() {
       return `
         <div class="p-3.5 rounded-xl border hairline bg-canvas flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="font-bold text-xs text-ink truncate">${prod.name}</div>
-            <div class="font-mono text-[11px] text-muted">${prod.pack} • ${formatPaiseInr(linePaise)}</div>
+            <div class="font-bold text-xs text-ink truncate">${escapeHtml(prod.name)}</div>
+            <div class="font-mono text-[11px] text-muted">${escapeHtml(prod.pack)} • ${formatPaiseInr(linePaise)}</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-qty-id="${prod.id}" data-delta="-1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">−</button>
+            <button type="button" data-qty-id="${escapeHtml(prod.id)}" data-delta="-1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">−</button>
             <span class="font-mono text-xs font-bold w-5 text-center">${c.qty}</span>
-            <button type="button" data-qty-id="${prod.id}" data-delta="1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">+</button>
+            <button type="button" data-qty-id="${escapeHtml(prod.id)}" data-delta="1" class="qty-btn w-7 h-7 rounded border hairline bg-white font-mono text-xs font-bold cursor-pointer">+</button>
           </div>
         </div>
       `;
@@ -684,7 +684,7 @@ function renderAntidoteBlock(antidoteText) {
   return `
     <div class="mt-4 pt-3 border-t hairline">
       <div class="font-mono text-[10px] uppercase tracking-widest text-amberx font-semibold">${t('antidoteHeading')}</div>
-      <p class="text-xs text-ink mt-1 leading-relaxed">${antidoteText || 'Treat symptomatically; consult registered physician with product label.'}</p>
+      <p class="text-xs text-ink mt-1 leading-relaxed">${escapeHtml(antidoteText || 'Treat symptomatically; consult registered physician with product label.')}</p>
     </div>
   `;
 }
@@ -710,7 +710,7 @@ async function renderQrResult(rawInput) {
       <div class="rounded-xl border border-rose-300 bg-rose-50 p-5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-xs font-bold text-rose-800">${t('qrFakeTitle')}</span>
-          <span class="font-mono text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900">${code}</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900">${escapeHtml(code)}</span>
         </div>
         <p class="text-xs text-rose-900 leading-relaxed">${t('qrFakeDesc')}</p>
         ${renderAntidoteBlock('If accidental exposure occurs, wash skin/eyes with clean water for 15 minutes and seek medical care immediately.')}
@@ -739,7 +739,7 @@ async function renderQrResult(rawInput) {
       <div class="rounded-xl border border-stone-300 bg-white p-5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="font-mono text-xs font-bold text-ink">${t('qrUnknownTitle')}</span>
-          <span class="font-mono text-xs px-2 py-0.5 rounded bg-stonewarm text-ink">${code}</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-stonewarm text-ink">${escapeHtml(code)}</span>
         </div>
         <p class="text-xs text-muted">${t('qrUnknownDesc')}</p>
       </div>
@@ -752,15 +752,15 @@ async function renderQrResult(rawInput) {
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b hairline">
         <div>
           <span class="inline-block px-2.5 py-0.5 rounded bg-emerald-100 text-shield font-mono text-[11px] font-bold">${t('qrValidTitle')}</span>
-          <h3 class="font-bold text-base text-ink mt-1.5">${record.product || code}</h3>
+          <h3 class="font-bold text-base text-ink mt-1.5">${escapeHtml(record.product || code)}</h3>
         </div>
-        <span class="font-mono text-xs text-muted">${code}</span>
+        <span class="font-mono text-xs text-muted">${escapeHtml(code)}</span>
       </div>
       <dl class="grid sm:grid-cols-2 gap-3 text-xs font-mono">
-        <div><dt class="text-muted">GTIN</dt><dd class="text-ink font-semibold mt-0.5">${record.gtin || '—'}</dd></div>
-        <div><dt class="text-muted">CIB&amp;RC Reg.</dt><dd class="text-ink font-semibold mt-0.5">${record.cir || '—'}</dd></div>
-        <div><dt class="text-muted">Mfg Date</dt><dd class="text-ink font-semibold mt-0.5">${record.mfg || '—'}</dd></div>
-        <div><dt class="text-muted">Expiry Date</dt><dd class="text-ink font-semibold mt-0.5">${record.exp || '—'}</dd></div>
+        <div><dt class="text-muted">GTIN</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.gtin || '—')}</dd></div>
+        <div><dt class="text-muted">CIB&amp;RC Reg.</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.cir || '—')}</dd></div>
+        <div><dt class="text-muted">Mfg Date</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.mfg || '—')}</dd></div>
+        <div><dt class="text-muted">Expiry Date</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(record.exp || '—')}</dd></div>
       </dl>
       ${renderAntidoteBlock(record.antidote)}
     </div>
@@ -815,7 +815,7 @@ function renderValidationErrors(errors) {
     return;
   }
   errBox.className = 'rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1';
-  errBox.innerHTML = errors.map(err => `<div>• ${err}</div>`).join('');
+  errBox.innerHTML = errors.map(err => `<div>• ${escapeHtml(err)}</div>`).join('');
 }
 
 function renderFormIxCard() {
@@ -843,14 +843,14 @@ function renderFormIxCard() {
     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b hairline">
       <div>
         <div class="font-mono text-[10px] uppercase tracking-widest text-muted">Insecticides Rules, 1971 • Rule 10(4A)</div>
-        <h3 class="font-bold text-base text-ink mt-0.5">${preview.shop_name}</h3>
+        <h3 class="font-bold text-base text-ink mt-0.5">${escapeHtml(preview.shop_name)}</h3>
       </div>
       <span class="px-2.5 py-1 rounded ${badgeClass} font-mono text-[10px] font-bold">${badgeLabel}</span>
     </div>
     <dl class="grid sm:grid-cols-2 gap-3 text-xs font-mono">
-      <div><dt class="text-muted">District</dt><dd class="text-ink font-semibold mt-0.5">${preview.district}</dd></div>
-      <div><dt class="text-muted">Form VIII License</dt><dd class="text-ink font-semibold mt-0.5">${preview.form_viii_retail_no}</dd></div>
-      <div class="sm:col-span-2"><dt class="text-muted">GSTIN (HSN 3808)</dt><dd class="text-ink font-semibold mt-0.5">${preview.gstin}</dd></div>
+      <div><dt class="text-muted">District</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(preview.district)}</dd></div>
+      <div><dt class="text-muted">Form VIII License</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(preview.form_viii_retail_no)}</dd></div>
+      <div class="sm:col-span-2"><dt class="text-muted">GSTIN (HSN 3808)</dt><dd class="text-ink font-semibold mt-0.5">${escapeHtml(preview.gstin)}</dd></div>
     </dl>
     <div class="p-3 rounded-lg bg-canvas border hairline text-[11px] text-muted leading-relaxed">${disclaimer}</div>
   `;
