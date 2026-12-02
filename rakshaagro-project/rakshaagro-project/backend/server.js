@@ -11,7 +11,7 @@ app.set('trust proxy', 1); // Required for express-rate-limit behind Vercel prox
 app.use(helmet());
 
 // Normalize ALLOWED_ORIGIN (supports comma-separated list and strips trailing slashes)
-const rawOrigins = (process.env.ALLOWED_ORIGIN || '')
+const rawOrigins = (process.env.ALLOWED_ORIGIN || 'https://raksha-agro.vercel.app')
   .split(',')
   .map(o => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
