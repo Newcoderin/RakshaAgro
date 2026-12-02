@@ -380,10 +380,14 @@ app.post('/api/kyc/form-ix', requireAuth, requireRole('dealer'), async (req, res
   }
 });
 
-// 7. Wholesale Order Creation (Auth Protected + Server-side Pricing)
+// 7. Wholesale Order Creation (atomic + idempotent; payment remains pending until settlement)
 app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => {
   try {
     const { payment_mode, items } = req.body;
+    const idempotencyKey = req.get('Idempotency-Key');
+    if (typeof idempotencyKey !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      return res.status(400).json({ error: 'A valid Idempotency-Key UUID is required.' });
+    }
     if (!['upi_rtgs', 'nbfc_bnpl'].includes(payment_mode)) {
       return res.status(400).json({ error: 'Select a supported payment mode.' });
     }
@@ -399,70 +403,64 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
       seenProductIds.add(item.product_id);
     }
 
-    const { data: dealer, error: dErr } = await supabase
-      .from('dealers')
-      .select('id, hub_id, kyc_status, form_viii_retail_no')
-      .eq('auth_user_id', req.user.id)
-      .single();
+    const { data: dealer, error: dealerError } = await supabase.from('dealers')
+      .select('id, hub_id, kyc_status').eq('auth_user_id', req.user.id).single();
+    if (dealerError || !dealer) return res.status(404).json({ error: 'Complete Dealer KYC before ordering.' });
+    if (dealer.kyc_status !== 'verified') return res.status(403).json({ error: 'Dealer KYC / Form VIII verification pending.' });
 
-    if (dErr || !dealer) return res.status(404).json({ error: 'Complete Dealer KYC before ordering' });
-    if (dealer.kyc_status !== 'verified') {
-      return res.status(403).json({ error: 'Dealer KYC / Form VIII verification pending' });
+    const productIds = items.map(item => item.product_id);
+    const { data: products, error: productError } = await supabase.from('products')
+      .select('id, wholesale_price_inr, is_bio').in('id', productIds).eq('is_active', true);
+    if (productError || !products || products.length !== productIds.length) {
+      return res.status(400).json({ error: 'One or more SKUs are unavailable.' });
     }
-
-    const productIds = items.map(i => i.product_id);
-    const { data: products, error: pErr } = await supabase
-      .from('products')
-      .select('id, wholesale_price_inr, is_bio')
-      .in('id', productIds);
-
-    if (pErr || !products) return res.status(500).json({ error: 'Failed to fetch product pricing' });
 
     let gross = 0, bioQty = 0, chemQty = 0;
     const lineItems = [];
-
     for (const item of items) {
-      const prod = products.find(p => p.id === item.product_id);
+      const product = products.find(row => row.id === item.product_id);
       const qty = Number(item.qty_cases);
-      if (!prod || !Number.isInteger(qty) || qty <= 0) {
-        return res.status(400).json({ error: `Invalid SKU or quantity: ${item.product_id}` });
+      const unitPrice = Number(product.wholesale_price_inr);
+      if (!product || !Number.isSafeInteger(unitPrice) || unitPrice < 0) {
+        return res.status(400).json({ error: 'Invalid product pricing.' });
       }
-      gross += Number(prod.wholesale_price_inr) * qty;
-      if (prod.is_bio) bioQty += qty;
-      else chemQty += qty;
-      lineItems.push({ product_id: prod.id, qty_cases: qty, unit_price_inr: prod.wholesale_price_inr });
+      gross += unitPrice * qty;
+      if (!Number.isSafeInteger(gross)) return res.status(400).json({ error: 'Order total is too large.' });
+      if (product.is_bio) bioQty += qty; else chemQty += qty;
+      lineItems.push({ product_id: product.id, qty_cases: qty, unit_price_inr: unitPrice });
     }
-
-    const mode = payment_mode;
-    const cashDiscount = mode === 'upi_rtgs' ? Math.round(gross * 0.02) : 0;
+    const cashDiscount = payment_mode === 'upi_rtgs' ? Math.round(gross * 0.02) : 0;
     const deliveryFee = gross >= 15000 ? 0 : 420;
     const netPayable = gross - cashDiscount + deliveryFee;
 
-    const { data: order, error: oErr } = await supabase
-      .from('orders')
-      .insert([{
-        dealer_id: dealer.id,
-        hub_id: dealer.hub_id,
-        payment_mode: mode,
-        gross_amount_inr: gross,
-        cash_discount_inr: cashDiscount,
-        delivery_fee_inr: deliveryFee,
-        net_payable_inr: netPayable,
-        bio_bundle_compliant: bioQty >= 1 && chemQty >= 1,
-        status: 'confirmed'
-      }])
-      .select()
-      .single();
-
-    if (oErr) return res.status(500).json({ error: oErr.message });
-
-    const itemsPayload = lineItems.map(li => ({ ...li, order_id: order.id }));
-    const { error: oiErr } = await supabase.from('order_items').insert(itemsPayload);
-    if (oiErr) return res.status(500).json({ error: oiErr.message });
-
-    res.status(201).json({ order, items: itemsPayload });
-  } catch (err) {
-    res.status(500).json({ error: 'Order creation failed' });
+    // The SQL RPC inserts order + items in one transaction and returns the
+    // original order for retries using the same dealer-scoped idempotency key.
+    const { data, error } = await supabase.rpc('create_dealer_order', {
+      p_dealer_id: dealer.id,
+      p_hub_id: dealer.hub_id,
+      p_payment_mode: payment_mode,
+      p_gross_amount_inr: gross,
+      p_cash_discount_inr: cashDiscount,
+      p_delivery_fee_inr: deliveryFee,
+      p_net_payable_inr: netPayable,
+      p_bio_bundle_compliant: bioQty >= 1 && chemQty >= 1,
+      p_idempotency_key: idempotencyKey,
+      p_items: lineItems
+    });
+    if (error) {
+      if (error.code === '42883') return res.status(503).json({ error: 'Order transaction migration is not installed. Apply create-order-transaction-migration.sql first.' });
+      if (error.code === '23505') return res.status(409).json({ error: 'This order request conflicts with an existing idempotency key.' });
+      return res.status(500).json({ error: 'Order could not be saved.' });
+    }
+    const result = data || {};
+    res.status(result.replayed ? 200 : 201).json({
+      order: result.order,
+      items: result.items || [],
+      replayed: Boolean(result.replayed),
+      message: 'Order created and awaiting payment settlement.'
+    });
+  } catch (_err) {
+    res.status(500).json({ error: 'Order creation failed.' });
   }
 });
 
