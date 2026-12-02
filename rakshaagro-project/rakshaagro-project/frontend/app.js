@@ -166,6 +166,31 @@ let STAKEHOLDERS = FALLBACK_DATA.stakeholders;
 let CATALOG = FALLBACK_DATA.catalog;
 let QR_BATCHES = FALLBACK_DATA.qrBatches;
 
+
+async function loadPublicCatalog() {
+  if (!API_BASE_URL) return;
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/catalog`);
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (!Array.isArray(payload.catalog)) return;
+    CATALOG = payload.catalog.map(product => ({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      margin: `${product.dealer_margin_pct}%`,
+      price: Number(product.wholesale_price_inr),
+      pack: product.pack_size,
+      pest: product.target_pests,
+      cir: product.cibrc_cir_no,
+    }));
+    renderCatalog();
+    renderCart();
+  } catch (_err) {
+    // Keep the local demo catalogue available when the API is unreachable.
+  }
+}
+
 let state = {
   lang: 'en',
   activeStakeholder: 'retailers',
@@ -1063,4 +1088,7 @@ document.getElementById('dealerApplicationForm')?.addEventListener('submit', asy
   }
 });
 
-document.addEventListener('DOMContentLoaded', showRoleDashboard);
+document.addEventListener('DOMContentLoaded', () => {
+  showRoleDashboard();
+  loadPublicCatalog();
+});
