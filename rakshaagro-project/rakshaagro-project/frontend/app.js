@@ -776,7 +776,18 @@ async function renderQrResult(rawInput) {
       const res = await fetch(`${API_BASE_URL}/api/verify/${encodeURIComponent(code)}`);
       if (res.ok) {
         const apiData = await res.json();
-        if (apiData && (apiData.product || apiData.valid)) {
+        if (apiData?.valid && apiData.batch) {
+          const batch = apiData.batch;
+          record = {
+            product: batch.products?.name || 'Product details unavailable',
+            gtin: batch.gtin,
+            cir: batch.products?.cibrc_cir_no,
+            mfg: batch.mfg_date,
+            exp: batch.exp_date,
+            antidote: batch.antidote_instructions,
+          };
+        } else if (apiData?.valid && apiData.product) {
+          // Retain compatibility with any legacy flat response.
           record = apiData;
         }
       }
