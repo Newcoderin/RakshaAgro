@@ -630,65 +630,97 @@ document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
   document.getElementById('authModal').classList.add('hidden');
 });
 
-document.getElementById('sendOtpBtn').addEventListener('click', async () => {
-  const phone = document.getElementById('dealerPhoneInput').value.trim();
-  if (!/^[6-9][0-9]{9}$/.test(phone)) {
-    showToast('Enter a valid 10-digit Indian mobile number');
-    return;
+function normalizeIndianPhone(value) {
+  const digits = String(value || '').replace(/\\D/g, '');
+  const national = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
+  return /^[6-9][0-9]{9}$/.test(national) ? `+91${national}` : null;
+}
+function setAuthFeedback(message, isError = false) {
+  const el = document.getElementById('authFeedback');
+  if (!el) return;
+  el.textContent = message;
+  el.className = isError
+    ? 'text-xs rounded-lg p-2.5 bg-rose-50 border border-rose-200 text-rose-800'
+    : 'text-xs rounded-lg p-2.5 bg-emerald-50 border border-emerald-200 text-shield';
+  el.classList.toggle('hidden', !message);
+}
+async function readApiResponse(response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status}). Please try again.`);
+  return data;
+}
+async function sendLoginOtp() {
+  const phoneInput = document.getElementById('dealerPhoneInput');
+  const sendBtn = document.getElementById('sendOtpBtn');
+  const phone = normalizeIndianPhone(phoneInput.value);
+  if (!phone) {
+    setAuthFeedback('Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.', true);
+    phoneInput.focus(); return;
   }
   if (!API_BASE_URL) {
-    showToast('Login service is not configured yet.');
-    return;
+    setAuthFeedback('Login service is not configured. Please contact support.', true); return;
   }
+  sendBtn.disabled = true; sendBtn.textContent = 'Sending OTP…'; setAuthFeedback('');
   try {
-    const response = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: `+91${phone}` }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      showToast(data.error || 'Could not send OTP. Try again.');
-      return;
-    }
-    showToast('OTP sent. Check your SMS inbox.');
-  } catch (_err) {
-    showToast('Login service unavailable. Please try again.');
+    await readApiResponse(await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone })
+    }));
+    phoneInput.value = phone;
+    setAuthFeedback('OTP sent. Check your SMS inbox. It may take a minute to arrive.');
+    document.getElementById('dealerOtpInput').focus();
+  } catch (error) {
+    setAuthFeedback(error.message || 'Could not send OTP. Please try again.', true);
+  } finally {
+    sendBtn.disabled = false; sendBtn.textContent = 'Resend OTP';
   }
-});
-
-document.getElementById('verifyOtpBtn').addEventListener('click', async () => {
-  const phoneInput = document.getElementById('dealerPhoneInput').value.trim();
-  const phone = phoneInput.startsWith('+') ? phoneInput : `+91${phoneInput}`;
-  const otp = document.getElementById('dealerOtpInput').value.trim();
+}
+async function verifyLoginOtp() {
+  const phoneInput = document.getElementById('dealerPhoneInput');
+  const otpInput = document.getElementById('dealerOtpInput');
+  const verifyBtn = document.getElementById('verifyOtpBtn');
+  const phone = normalizeIndianPhone(phoneInput.value);
+  const otp = otpInput.value.trim();
+  if (!phone) {
+    setAuthFeedback('Enter a valid 10-digit Indian mobile number first.', true);
+    phoneInput.focus(); return;
+  }
   if (!/^[0-9]{6}$/.test(otp)) {
-    showToast('Enter the OTP code');
-    return;
+    setAuthFeedback('Enter the 6-digit OTP sent to your phone.', true);
+    otpInput.focus(); return;
   }
-  if (API_BASE_URL) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, otp }),
-      });
-      const data = await res.json();
-      if (res.ok && (data.access_token || data.token) && data.profile) {
-        authToken = data.access_token || data.token;
-        activeProfile = data.profile;
-        activeDealer = data.dealer || null;
-        updateAuthUi();
-        setCheckoutFeedback('');
-        document.getElementById('authModal').classList.add('hidden');
-        showToast(`${activeProfile.role === 'farmer' ? 'Farmer' : 'Dealer'} account verified`);
-        window.location.hash = activeProfile.role === 'farmer' ? '#farmer-dashboard' : '#dealer-dashboard';
-        return;
-      }
-    } catch (_e) {
-      // Fallback if offline
+  if (!API_BASE_URL) {
+    setAuthFeedback('Login service is not configured. Please contact support.', true); return;
+  }
+  verifyBtn.disabled = true; verifyBtn.textContent = 'Verifying…'; setAuthFeedback('');
+  try {
+    const data = await readApiResponse(await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, otp })
+    }));
+    const token = data.access_token || data.token;
+    if (!token || !data.profile || !['farmer', 'dealer'].includes(data.profile.role)) {
+      throw new Error('Login response was incomplete. Please request a new OTP.');
     }
+    authToken = token; activeProfile = data.profile; activeDealer = data.dealer || null;
+    updateAuthUi(); setCheckoutFeedback('');
+    document.getElementById('authModal').classList.add('hidden');
+    otpInput.value = ''; setAuthFeedback('');
+    showToast(`${activeProfile.role === 'farmer' ? 'Farmer' : 'Dealer'} account verified`);
+    window.location.hash = activeProfile.role === 'farmer' ? '#farmer-dashboard' : '#dealer-dashboard';
+    showRoleDashboard();
+  } catch (error) {
+    setAuthFeedback(error.message || 'OTP verification failed. Check the code and try again.', true);
+    otpInput.select();
+  } finally {
+    verifyBtn.disabled = false; verifyBtn.textContent = 'Verify & Sign In';
   }
-  showToast('Login service unavailable. Please try again when the API is online.');
+}
+document.getElementById('sendOtpBtn').addEventListener('click', sendLoginOtp);
+document.getElementById('verifyOtpBtn').addEventListener('click', verifyLoginOtp);
+document.getElementById('dealerPhoneInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter') sendLoginOtp();
+});
+document.getElementById('dealerOtpInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter') verifyLoginOtp();
 });
 
 // QR Batch Lookup with Normalization, Validation, Stale-State Reset & FAKE-999 Branching
