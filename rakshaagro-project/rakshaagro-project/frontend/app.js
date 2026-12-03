@@ -44,7 +44,7 @@ const I18N = {
     heroPrimaryCta: 'Explore Wholesale Rates',
     heroSecondaryCta: 'Check Batch Record',
     addedCartonToast: 'Added carton to Order Sheet',
-    freeDeliveryUnlocked: '✓ Delivery offer applied at checkout',
+    freeDeliveryUnlocked: '✓ Trial order: free 48-hour doorstep delivery at ₹15,000+',
     addMoreForFreeDelivery: (amt) => `Add ${amt} more for free delivery`,
     orderSheetEmpty: 'Order sheet is empty. Add cartons from the rate card.',
     grossOrderValue: 'Gross Order Value',
@@ -78,7 +78,7 @@ const I18N = {
     heroPrimaryCta: 'होलसेल रेट देखें',
     heroSecondaryCta: 'बैच रिकॉर्ड देखें',
     addedCartonToast: 'कार्टन ऑर्डर शीट में जोड़ा गया',
-    freeDeliveryUnlocked: '✓ चेकआउट पर डिलीवरी ऑफर लागू',
+    freeDeliveryUnlocked: '✓ ₹15,000+ ट्रायल ऑर्डर पर 48 घंटे में निःशुल्क डिलीवरी',
     addMoreForFreeDelivery: (amt) => `निःशुल्क डिलीवरी के लिए ${amt} और जोड़ें`,
     orderSheetEmpty: 'ऑर्डर शीट खाली है। रेट कार्ड से कार्टन जोड़ें।',
     grossOrderValue: 'कुल ऑर्डर मूल्य',
@@ -240,7 +240,7 @@ function computeCartSummary() {
   const discountPaise = state.paymentMode === 'upi'
     ? Math.round((subtotalPaise * UPI_RTGS_DISCOUNT_BPS) / 10000)
     : 0;
-  const deliveryFeePaise = subtotalPaise > 0 && subtotalPaise < FREE_DELIVERY_THRESHOLD_PAISE ? 42000 : 0;
+  const deliveryFeePaise = 0; // Customer delivery charges are not specified in the blueprint.
   const netPayablePaise = subtotalPaise - discountPaise + deliveryFeePaise;
   const remainingForFreeDeliveryPaise = Math.max(0, FREE_DELIVERY_THRESHOLD_PAISE - subtotalPaise);
   const qualifiesFreeDelivery = subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE;
