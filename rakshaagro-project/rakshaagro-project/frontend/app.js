@@ -631,7 +631,7 @@ document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
 });
 
 function normalizeIndianPhone(value) {
-  const digits = String(value || '').replace(/\\D/g, '');
+  const digits = String(value || '').replace(/\D/g, '');
   const national = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
   return /^[6-9][0-9]{9}$/.test(national) ? `+91${national}` : null;
 }
