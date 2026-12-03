@@ -432,8 +432,20 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
       if (product.is_bio) bioQty += qty; else chemQty += qty;
       lineItems.push({ product_id: product.id, qty_cases: qty, unit_price_inr: unitPrice });
     }
-    const cashDiscount = payment_mode === 'upi_rtgs' ? Math.round(gross * 0.02) : 0;
-    const deliveryFee = gross >= 15000 ? 0 : 420;
+    // Blueprint promotion: first trial order of ₹15,000+ receives an
+    // additional 2% cash discount and free 48-hour doorstep delivery.
+    // Standard UPI/RTGS advance discount remains 2%; BNPL has no cash discount.
+    const standardCashDiscount = payment_mode === 'upi_rtgs' ? Math.round(gross * 0.02) : 0;
+    const { count: priorOrderCount, error: orderCountError } = await supabase
+      .from('orders').select('id', { count: 'exact', head: true }).eq('dealer_id', dealer.id);
+    if (orderCountError) return res.status(500).json({ error: 'Trial-order eligibility could not be verified.' });
+    const qualifiesTrialOffer = Number(priorOrderCount || 0) === 0 && gross >= 15000;
+    const trialCashDiscount = qualifiesTrialOffer && payment_mode === 'upi_rtgs'
+      ? Math.round(gross * 0.02) : 0;
+    const cashDiscount = standardCashDiscount + trialCashDiscount;
+    // The blueprint specifies free delivery for the qualifying trial offer;
+    // it does not define a customer delivery charge for other orders.
+    const deliveryFee = 0;
     const netPayable = gross - cashDiscount + deliveryFee;
 
     // The SQL RPC inserts order + items in one transaction and returns the
@@ -460,6 +472,7 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
       order: result.order,
       items: result.items || [],
       replayed: Boolean(result.replayed),
+      promotion: { trial_offer_applied: qualifiesTrialOffer, extra_cash_discount_inr: trialCashDiscount, free_48h_delivery: qualifiesTrialOffer },
       message: 'Order created and awaiting payment settlement.'
     });
   } catch (_err) {
