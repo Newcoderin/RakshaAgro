@@ -550,6 +550,17 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
     return;
   }
 
+  // Do not submit stale fallback-catalogue items or invalid quantities.
+  const invalidCartItem = state.cart.find(item => {
+    const product = CATALOG.find(entry => entry.id === item.id);
+    return !product || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0 ||
+      !Number.isInteger(Number(item.qty)) || Number(item.qty) < 1 || Number(item.qty) > 500;
+  });
+  if (invalidCartItem) {
+    setCheckoutFeedback('Your order sheet contains an unavailable product or invalid quantity. Refresh the catalogue and review your order.', true);
+    return;
+  }
+
   if (API_BASE_URL && !authToken) {
     setCheckoutFeedback(t('authRequiredMsg'), true);
     document.getElementById('authModal').classList.remove('hidden');
@@ -936,42 +947,66 @@ document.getElementById('printFormIxBtn').addEventListener('click', async () => 
     return;
   }
 
-  if (API_BASE_URL && authToken) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/kyc/form-ix`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-        body: JSON.stringify(check.payload),
-      });
-      if (res.ok) {
-        const pdfBlob = await res.blob();
-        if (pdfBlob.type !== 'application/pdf') {
-          throw new Error('The server did not return a PDF document.');
-        }
-        const downloadUrl = URL.createObjectURL(pdfBlob);
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.download = `FormIX_${check.payload.form_viii_retail_no.replace(/\W+/g, '_')}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(downloadUrl);
-        state.lastFormIxPreview = { ...check.payload, endorsed: false };
-        renderFormIxCard();
-        showToast('Form IX draft PDF downloaded — authority issuance required');
-        return;
-      }
-    } catch (_err) {
-      // Fallback to draft preview
-    }
-  }
+  const button = document.getElementById('printFormIxBtn');
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Preparing draft PDF...';
 
-  state.lastFormIxPreview = { ...check.payload, endorsed: false };
-  renderFormIxCard();
-  showToast('Sign in with verified dealer session for official endorsement');
+  try {
+    if (!API_BASE_URL || !authToken) {
+      state.lastFormIxPreview = { ...check.payload, endorsed: false };
+      renderFormIxCard();
+      showToast('Draft preview ready. A verified dealer session is required to request the PDF.');
+      return;
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/kyc/form-ix`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`,
+      },
+      body: JSON.stringify(check.payload),
+    });
+
+    if (!res.ok) {
+      let message = 'The draft PDF could not be generated.';
+      try {
+        const data = await res.json();
+        if (data?.error) message = data.error;
+      } catch (_err) {
+        // Keep the safe fallback message when the server response is not JSON.
+      }
+      setCheckoutFeedback(message, true);
+      showToast(message);
+      return;
+    }
+
+    const pdfBlob = await res.blob();
+    if (pdfBlob.type !== 'application/pdf' || pdfBlob.size === 0) {
+      throw new Error('The server did not return a valid PDF document.');
+    }
+
+    const downloadUrl = URL.createObjectURL(pdfBlob);
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = `FormIX_${check.payload.form_viii_retail_no.replace(/\\W+/g, '_')}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+    state.lastFormIxPreview = { ...check.payload, endorsed: false };
+    renderFormIxCard();
+    showToast('Form IX draft PDF downloaded — authority issuance required');
+  } catch (err) {
+    const message = err?.message || 'Network error while generating the Form IX draft PDF.';
+    setCheckoutFeedback(message, true);
+    showToast(message);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
 });
 
 // Margin Chart
