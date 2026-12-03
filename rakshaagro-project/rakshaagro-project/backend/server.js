@@ -213,7 +213,7 @@ app.get('/api/verify/:batchCode', requireDb, async (req, res) => {
       .single();
 
     if (error || !data) {
-      return res.status(404).json({ valid: false, batch_code: code, message: 'Unregistered or spurious batch. Do not stock or bill.' });
+      return res.status(404).json({ valid: false, batch_code: code, message: 'No matching batch record was found. Check the code and contact the supplier or relevant authority for confirmation.' });
     }
     res.json({ valid: true, batch: data });
   } catch (err) {
