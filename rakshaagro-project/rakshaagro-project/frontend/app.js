@@ -151,51 +151,54 @@ const FALLBACK_DATA = {
       stats: ['Product listing information', 'Dealer onboarding workflow', 'Wholesale order coordination']
     }
   },
-  catalog: [
-    { id: 'CLR-185', name: 'Chlorantraniliprole 18.5% SC', category: 'Insecticides', margin: '12%', price: 9600, pack: '10 × 150 ml', pest: 'Bollworm, Stem Borer', cir: 'CIR-9(4)-2025-8841' },
-    { id: 'AZX-230', name: 'Azoxystrobin 23% SC', category: 'Fungicides', margin: '15%', price: 7400, pack: '10 × 250 ml', pest: 'Sheath Blight, Leaf Spot', cir: 'CIR-9(4)-2025-5410' },
-    { id: 'BTR-500', name: 'Pretilachlor 50% EC', category: 'Herbicides', margin: '13%', price: 5200, pack: '4 × 5 L', pest: 'Annual Grasses & Sedges', cir: 'CIR-9(4)-2025-3309' },
-    { id: 'NEM-150', name: 'Neem Oil (Azadirachtin 1500 ppm)', category: 'Bio-Pesticides & PGRs', margin: '28%', price: 4800, pack: '10 × 1 L', pest: 'Whitefly, Sucking Pests (Bio)', cir: 'CIR-9(3B)-2025-1102' }
-  ],
-  qrBatches: {
-    'RA-CLR-2026-884': {
-      valid: true,
-      product: 'Chlorantraniliprole 18.5% SC',
-      gtin: '8904123400884',
-      mfg: 'Oct 2026',
-      exp: 'Sep 2028',
-      cir: 'CIR-9(4)-2025-8841',
-      antidote: 'No specific antidote; treat symptomatically. Wash skin with soap & water.'
-    }
-  }
 };
 
+// Never substitute sample catalogue prices, registration numbers or batch records
+// for live business data. The catalogue and QR registry are database-backed only.
 let STAKEHOLDERS = FALLBACK_DATA.stakeholders;
-let CATALOG = FALLBACK_DATA.catalog;
-let QR_BATCHES = FALLBACK_DATA.qrBatches;
-
+let CATALOG = [];
+let QR_BATCHES = Object.create(null);
+let catalogLoadFailed = false;
 
 async function loadPublicCatalog() {
-  if (!API_BASE_URL) return;
+  const grid = document.getElementById('catalogGrid');
+  CATALOG = [];
+  catalogLoadFailed = false;
+  if (!API_BASE_URL) {
+    catalogLoadFailed = true;
+    renderCatalog();
+    renderCart();
+    return;
+  }
   try {
     const response = await fetch(`${API_BASE_URL}/api/catalog`);
-    if (!response.ok) return;
+    if (!response.ok) throw new Error('Catalogue request failed');
     const payload = await response.json();
-    if (!Array.isArray(payload.catalog)) return;
-    CATALOG = payload.catalog.map(product => ({
-      id: product.id,
-      name: product.name,
-      category: product.category,
-      margin: `${product.dealer_margin_pct}%`,
-      price: Number(product.wholesale_price_inr),
-      pack: product.pack_size,
-      pest: product.target_pests,
-      cir: product.cibrc_cir_no,
-    }));
+    if (!Array.isArray(payload.catalog)) throw new Error('Catalogue response was invalid');
+    CATALOG = payload.catalog
+      .filter(product =>
+        product && product.id && product.name && product.category &&
+        Number.isFinite(Number(product.wholesale_price_inr)) &&
+        Number(product.wholesale_price_inr) > 0 &&
+        product.pack_size && product.target_pests && product.cibrc_cir_no
+      )
+      .map(product => ({
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        margin: product.dealer_margin_pct == null ? '' : `${product.dealer_margin_pct}%`,
+        price: Number(product.wholesale_price_inr),
+        pack: product.pack_size,
+        pest: product.target_pests,
+        cir: product.cibrc_cir_no,
+      }));
     renderCatalog();
     renderCart();
   } catch (_err) {
-    // Keep the local demo catalogue available when the API is unreachable.
+    catalogLoadFailed = true;
+    CATALOG = [];
+    renderCatalog();
+    renderCart();
   }
 }
 
@@ -372,7 +375,12 @@ function renderCatalog() {
 
   const grid = document.getElementById('catalogGrid');
   if (filtered.length === 0) {
-    grid.innerHTML = `<div class="col-span-full bg-white rounded-xl border hairline text-center py-12 text-sm text-muted">No matching molecules found.</div>`;
+    const message = catalogLoadFailed
+      ? 'Catalogue temporarily unavailable. Please try again later or contact RakshaAgro.'
+      : CATALOG.length === 0
+        ? 'No verified products are currently listed. Please check back later.'
+        : 'No matching products found.';
+    grid.innerHTML = `<div class="col-span-full bg-white rounded-xl border hairline text-center py-12 text-sm text-muted">${message}</div>`;
     return;
   }
 
