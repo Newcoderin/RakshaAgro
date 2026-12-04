@@ -601,10 +601,15 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
         setCheckoutFeedback(data.error || 'Could not confirm order.', true);
         return;
       }
-      pendingIdempotencyKey = null;
-      state.cart = [];
-      renderCart();
-      setCheckoutFeedback(t('orderConfirmedMsg')(data.order?.id || data.order_id || data.id || 'OK'), false);
+      const savedOrderId = data.order?.id || data.order_id || data.id || 'saved';
+      // No payment gateway is connected yet: do not imply the order is paid or confirmed.
+      // Keep the cart and idempotency key so a retry cannot create a duplicate order.
+      setCheckoutFeedback(
+        state.paymentMode === 'upi'
+          ? `Order request ${savedOrderId} is saved, but payment is still pending. Contact RakshaAgro to arrange UPI/RTGS settlement. This is not a paid or confirmed order.`
+          : `BNPL order request ${savedOrderId} is saved and awaiting partner credit approval. This is not yet a confirmed order.`,
+        false
+      );
     } else {
       pendingIdempotencyKey = null;
       const demoId = `RA-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
