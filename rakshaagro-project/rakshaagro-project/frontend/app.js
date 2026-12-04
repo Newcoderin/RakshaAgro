@@ -240,7 +240,9 @@ function computeCartSummary() {
   const discountPaise = state.paymentMode === 'upi'
     ? Math.round((subtotalPaise * UPI_RTGS_DISCOUNT_BPS) / 10000)
     : 0;
-  const deliveryFeePaise = 0; // Customer delivery charges are not specified in the blueprint.
+  // Keep the estimate aligned with the current order API tariff:
+  // free delivery at ₹15,000+, otherwise ₹420.
+  const deliveryFeePaise = subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE ? 0 : (totalCartons > 0 ? 42000 : 0);
   const netPayablePaise = subtotalPaise - discountPaise + deliveryFeePaise;
   const remainingForFreeDeliveryPaise = Math.max(0, FREE_DELIVERY_THRESHOLD_PAISE - subtotalPaise);
   const qualifiesFreeDelivery = subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE;
@@ -494,6 +496,7 @@ function renderCart() {
     <div class="flex justify-between text-shield font-semibold"><span>${t('upiCashDiscount')}</span><span class="font-mono">−${formatPaiseInr(summary.discountPaise)}</span></div>
     <div class="flex justify-between text-muted"><span>Delivery fee</span><span class="font-mono">${formatPaiseInr(summary.deliveryFeePaise)}</span></div>
     <div class="flex justify-between font-bold text-ink text-sm pt-1.5 border-t hairline"><span>${t('netPayable')}</span><span class="font-mono">${formatPaiseInr(summary.netPayablePaise)}</span></div>
+    <p class="text-[10px] leading-relaxed text-muted">First-trial-order extra 2% UPI/RTGS discount is subject to dealer order history and will be confirmed by the server when you submit the order.</p>
   `;
 
   const modeTag = state.paymentMode === 'upi' ? 'UPI 2% CD' : 'BNPL 0% CD';
