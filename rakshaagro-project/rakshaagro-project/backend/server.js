@@ -443,9 +443,10 @@ app.post('/api/orders', requireAuth, requireRole('dealer'), async (req, res) => 
     const trialCashDiscount = qualifiesTrialOffer && payment_mode === 'upi_rtgs'
       ? Math.round(gross * 0.02) : 0;
     const cashDiscount = standardCashDiscount + trialCashDiscount;
-    // The blueprint specifies free delivery for the qualifying trial offer;
-    // it does not define a customer delivery charge for other orders.
-    const deliveryFee = 0;
+    // Apply free 48-hour delivery to the qualifying first trial order.
+    // For non-trial orders, retain the website's existing below-threshold fee
+    // until a separate standard delivery tariff is approved.
+    const deliveryFee = qualifiesTrialOffer || gross >= 15000 ? 0 : 420;
     const netPayable = gross - cashDiscount + deliveryFee;
 
     // The SQL RPC inserts order + items in one transaction and returns the
