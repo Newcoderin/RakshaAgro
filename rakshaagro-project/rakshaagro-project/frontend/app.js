@@ -572,7 +572,12 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
     return;
   }
 
-  if (API_BASE_URL && !authToken) {
+  if (!API_BASE_URL) {
+    setCheckoutFeedback('Order service is not configured. No order has been placed. Please contact RakshaAgro support.', true);
+    return;
+  }
+
+  if (!authToken) {
     setCheckoutFeedback(t('authRequiredMsg'), true);
     document.getElementById('authModal').classList.remove('hidden');
     return;
@@ -591,40 +596,32 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
   }
 
   try {
-    if (API_BASE_URL) {
-      const res = await fetch(`${API_BASE_URL}/api/orders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-          'Idempotency-Key': pendingIdempotencyKey,
-        },
-        body: JSON.stringify({
-          payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'nbfc_bnpl',
-          items: state.cart.map(c => ({ product_id: c.id, qty_cases: c.qty })),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setCheckoutFeedback(data.error || 'Could not confirm order.', true);
-        return;
-      }
-      const savedOrderId = data.order?.id || data.order_id || data.id || 'saved';
-      // No payment gateway is connected yet: do not imply the order is paid or confirmed.
-      // Keep the cart and idempotency key so a retry cannot create a duplicate order.
-      setCheckoutFeedback(
-        state.paymentMode === 'upi'
-          ? `Order request ${savedOrderId} is saved, but payment is still pending. Contact RakshaAgro to arrange UPI/RTGS settlement. This is not a paid or confirmed order.`
-          : `BNPL order request ${savedOrderId} is saved and awaiting partner credit approval. This is not yet a confirmed order.`,
-        false
-      );
-    } else {
-      pendingIdempotencyKey = null;
-      const demoId = `RA-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-      state.cart = [];
-      renderCart();
-      setCheckoutFeedback(t('orderConfirmedMsg')(demoId), false);
+    const res = await fetch(`${API_BASE_URL}/api/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`,
+        'Idempotency-Key': pendingIdempotencyKey,
+      },
+      body: JSON.stringify({
+        payment_mode: state.paymentMode === 'upi' ? 'upi_rtgs' : 'nbfc_bnpl',
+        items: state.cart.map(c => ({ product_id: c.id, qty_cases: c.qty })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setCheckoutFeedback(data.error || 'Could not save order request.', true);
+      return;
     }
+    const savedOrderId = data.order?.id || data.order_id || data.id || 'saved';
+    // No payment gateway is connected yet: do not imply the order is paid or confirmed.
+    // Keep the cart and idempotency key so a retry cannot create a duplicate order.
+    setCheckoutFeedback(
+      state.paymentMode === 'upi'
+        ? `Order request ${savedOrderId} is saved, but payment is still pending. Contact RakshaAgro to arrange UPI/RTGS settlement. This is not a paid or confirmed order.`
+        : `BNPL order request ${savedOrderId} is saved and awaiting partner credit approval. This is not yet a confirmed order.`,
+      false
+    );
   } catch (_err) {
     setCheckoutFeedback('Network error while confirming order. Please retry.', true);
   } finally {
