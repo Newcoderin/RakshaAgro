@@ -764,7 +764,7 @@ function renderAntidoteBlock(antidoteText) {
   `;
 }
 
-async async function renderQrResult(rawInput) {
+async function renderQrResult(rawInput) {
   const box = document.getElementById('qrResultBox');
   // Clear stale result immediately before evaluating or fetching
   box.innerHTML = `<div class="font-mono text-xs text-muted">Checking batch registry...</div>`;
